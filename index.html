@@ -1,0 +1,1840 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Pomodoro">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="apple-touch-startup-image" href="icon.png">
+<title>Pomodoro</title>
+<style>
+:root{--bg:#000;--card:#111214;--sub:#1c1c1e;--line:#2c2c2e;--text:#fff;--muted:#aaa;--blue:#0a84ff;--overlay:rgba(0,0,0,.62);--warn:#ff9f0a}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;min-height:100%;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;-webkit-tap-highlight-color:transparent}
+body{padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+.app{width:100%;max-width:430px;min-height:calc(100vh - env(safe-area-inset-top) - env(safe-area-inset-bottom));margin:0 auto;display:flex;flex-direction:column;gap:10px}
+.top-meta{text-align:center}
+#now{color:var(--muted);font-size:12px}
+#status{color:var(--blue);margin-top:4px;font-size:13px}
+h2{margin:2px 0 0;font-size:20px}
+.section{width:100%;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px}
+.section-title{font-size:14px;font-weight:700;margin-bottom:10px}
+.clickable-title{display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;user-select:none}
+.clickable-title .hint{font-size:11px;color:#8e8e93;font-weight:500;white-space:nowrap}
+.circle-wrap{display:flex;justify-content:center;align-items:center;padding:6px 0 2px}
+.circle{width:min(68vw,240px);height:min(68vw,240px);max-width:240px;max-height:240px;min-width:180px;min-height:180px;position:relative;display:flex;align-items:center;justify-content:center}
+.circle svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+circle{fill:none;stroke-width:10}
+.bg{stroke:#1c1c1e}
+.progress{stroke:var(--blue);stroke-linecap:round;transition:stroke-dashoffset .25s linear}
+#time{position:absolute;font-size:clamp(28px,8vw,40px);font-weight:700;letter-spacing:-.5px}
+#currentSubjectLabel{margin-top:8px;text-align:center;font-size:13px;color:#d1d1d6;word-break:break-word;min-height:18px}
+.controls,.controls-stack{display:flex;gap:8px;flex-wrap:wrap;width:100%}
+.controls button,.controls-stack button,.subject-actions button,.add-row button{flex:1}
+button{padding:10px 12px;border:none;border-radius:12px;background:var(--sub);color:#fff;font-size:14px;font-weight:600;touch-action:manipulation}
+button:active{transform:scale(.97)} button.active{background:var(--blue)} button.secondary{background:#2b2b2f}
+input,select{width:100%;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:#0c0c0d;color:#fff;font-size:14px;outline:none}.time-select-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}.time-select-box{display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:center}#scheduleStartHour,#scheduleStartMinute,#scheduleEndHour,#scheduleEndMinute{appearance:none;-webkit-appearance:none;text-align:center;font-size:18px;font-weight:800;line-height:1.2;padding:12px 8px;background:#151518;border:1px solid #2b2b30;border-radius:14px;min-width:72px}.time-select-colon{font-size:16px;color:#d1d1d6;font-weight:700;padding:0 2px}.time-selected-preview{display:none}
+.subject-list,.stats-list{display:flex;flex-direction:column;gap:8px;max-height:220px;overflow:auto;-webkit-overflow-scrolling:touch}
+.subject-item,.stat-item{width:100%;background:#0d0d0f;border:1px solid var(--line);border-radius:12px;padding:10px}
+.subject-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:8px}
+.subject-name{font-size:14px;font-weight:600;word-break:break-word}.subject-name.selected{color:var(--blue)}
+.subject-badge{flex-shrink:0;font-size:11px;color:#d1d1d6;background:#1d1d20;padding:4px 7px;border-radius:999px}
+.subject-actions{display:flex;gap:6px;flex-wrap:wrap}.subject-actions button{min-width:72px;padding:8px 10px;font-size:13px;border-radius:10px}
+.add-row{display:flex;gap:8px;margin-top:10px}.add-row input{flex:1}.add-row button{white-space:nowrap}
+.empty{color:var(--muted);font-size:13px;text-align:center;padding:8px 0}
+#authStatus{margin-top:8px;font-size:12px;color:#aaa;word-break:break-word}
+#deviceWarning{margin-top:4px;font-size:12px;color:var(--warn);display:none}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,0);display:none;align-items:flex-end;justify-content:center;z-index:9999;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));transition:background .22s ease}
+.modal.show{display:flex;background:var(--overlay)}
+.modal-sheet{width:100%;max-width:430px;max-height:min(84vh,780px);background:#121214;border:1px solid #2a2a2d;border-radius:20px;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.45);display:flex;flex-direction:column}
+.modal-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 14px 10px;border-bottom:1px solid #252528}
+.modal-title-wrap{min-width:0}.modal-title{font-size:16px;font-weight:800}.modal-sub{margin-top:4px;font-size:12px;color:#9b9ba1}
+.icon-btn{padding:8px 12px;border-radius:12px;background:#242428;font-size:13px}
+.modal-body{overflow:auto;-webkit-overflow-scrolling:touch;padding:12px;display:flex;flex-direction:column;gap:14px}
+.day-card{background:#0d0d0f;border:1px solid #26262a;border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:12px}
+.day-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding-bottom:8px;border-bottom:1px solid #232327}
+.day-title{font-size:16px;font-weight:800;line-height:1.2}.day-subtitle{margin-top:4px;font-size:12px;color:#9f9fa6}
+.day-badge{background:#17171a;border:1px solid #2b2b30;color:#d7d7dd;border-radius:999px;padding:6px 10px;font-size:11px;font-weight:700;white-space:nowrap}
+.summary-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.summary-item{background:#151518;border:1px solid #2b2b30;border-radius:12px;padding:10px}
+.summary-label{font-size:11px;color:#999;margin-bottom:4px}.summary-value{font-size:15px;font-weight:800;word-break:break-word}
+.block-title{font-size:13px;font-weight:800;margin-bottom:8px}
+.chart-wrap{display:grid;grid-template-columns:120px 1fr;gap:12px;align-items:center;background:#151518;border:1px solid #2b2b30;border-radius:14px;padding:12px}
+.donut-card{display:flex;align-items:center;justify-content:center}
+.donut{width:108px;height:108px;border-radius:50%;position:relative;background:#222;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+.donut::after{content:'';position:absolute;inset:18px;border-radius:50%;background:#0d0d0f;box-shadow:inset 0 0 0 1px rgba(255,255,255,.04)}
+.donut-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:2;text-align:center;padding:0 10px}
+.donut-center-label{font-size:10px;color:#9f9fa6}.donut-center-value{font-size:13px;font-weight:800}
+.mini-legend,.legend-list,.log-list{display:flex;flex-direction:column;gap:8px}
+.mini-legend-item,.legend-item,.log-item{display:flex;align-items:center;gap:10px;background:#151518;border:1px solid #2b2b30;border-radius:12px;padding:10px}
+.mini-legend-dot,.legend-dot{width:12px;height:12px;border-radius:999px;flex:0 0 auto}
+.mini-legend-text,.legend-main,.log-main{min-width:0;flex:1}
+.mini-legend-main,.legend-subject,.log-subject{font-size:14px;font-weight:700;word-break:break-word}
+.mini-legend-sub,.legend-time,.log-time{margin-top:3px;font-size:12px;color:#a0a0a6}
+.timeline-box{display:flex;flex-direction:column;gap:8px}.timeline-scale{display:flex;justify-content:space-between;font-size:11px;color:#999}
+.timeline-track{position:relative;width:100%;height:48px;border-radius:12px;background:linear-gradient(to right,#17171a,#101012);border:1px solid #2b2b30;overflow:hidden}
+.timeline-hour-line{position:absolute;top:0;bottom:0;width:1px;background:rgba(255,255,255,.07)}
+.timeline-block{position:absolute;top:7px;height:32px;border-radius:10px;display:flex;align-items:center;justify-content:center;padding:0 8px;min-width:4px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);overflow:hidden}
+.timeline-block-label{font-size:11px;font-weight:700;color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.25);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.log-duration{font-size:12px;color:#d8d8dd;font-weight:700}
+.day-empty{background:#151518;border:1px solid #2b2b30;border-radius:12px;padding:14px;color:#a7a7ae;text-align:center;font-size:13px}
+button[disabled], input[disabled]{opacity:.45;pointer-events:none}
+@media (max-width:360px){.subject-actions button,.controls button{min-width:100%}.add-row{flex-direction:column}.summary-grid{grid-template-columns:1fr}.chart-wrap{grid-template-columns:1fr}}
+
+.screen-shell{width:100%;max-width:430px;margin:0 auto;overflow:hidden}
+.screen-track{display:flex;width:300%;transition:transform .28s ease;touch-action:pan-y}
+.screen{width:33.3333%;flex:0 0 33.3333%}
+.weekly-screen .app{max-width:min(1200px, calc(100vw - 24px));}
+.screen-indicator{display:flex;align-items:center;justify-content:center;gap:12px;margin:2px 0 8px}
+.screen-dots{display:flex;justify-content:center;gap:8px}.screen-dot{width:7px;height:7px;border-radius:999px;background:#3a3a3c;transition:transform .2s ease,background .2s ease;cursor:pointer}.screen-dot.active{background:var(--blue);transform:scale(1.18)}
+.screen-arrow{border:none;background:transparent;color:#c7c7cc;font-size:22px;line-height:1;padding:4px 6px;min-width:auto;border-radius:10px;cursor:pointer}.screen-arrow.hidden{visibility:hidden}
+.cloud-status-bar{display:none;align-items:center;justify-content:space-between;gap:10px;background:rgba(10,132,255,.12);border:1px solid rgba(10,132,255,.28);color:#cfe5ff;border-radius:12px;padding:10px 12px;font-size:13px;font-weight:600}.cloud-status-bar.show{display:flex}.cloud-status-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cloud-logout-btn{padding:7px 12px;border-radius:10px;background:#ff453a;border:1px solid rgba(255,255,255,.12);color:#fff;font-size:12px;font-weight:800;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;min-width:84px}.sync-section.hidden{display:none}.todo-panel{margin-top:12px}.todo-panel.hidden{display:none}.todo-panel-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.todo-panel-title{font-size:15px;font-weight:800}.todo-panel-sub{margin-top:4px;font-size:12px;color:#9ea0a8}.todo-placeholder{background:#151518;border:1px dashed #343438;border-radius:12px;padding:14px;text-align:center;color:#9f9fa6;font-size:13px}
+.schedule-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.schedule-title-btn{padding:0;border:none;background:transparent;color:#fff;font-size:18px;font-weight:800;text-align:left}.schedule-title-btn:active{transform:none}.schedule-sub{margin-top:4px;font-size:12px;color:#9f9fa6}.swipe-hint{font-size:12px;color:#8e8e93}
+.schedule-list{display:flex;flex-direction:column;gap:10px}.schedule-card{background:#0d0d0f;border:1px solid var(--line);border-radius:14px;padding:12px}.schedule-card.done{border-color:rgba(48,209,88,.4)}.schedule-row{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.schedule-subject{font-size:15px;font-weight:800}.schedule-meta{margin-top:4px;font-size:12px;color:#a0a0a6}.schedule-eval{margin-top:8px;font-size:12px;color:#d1d1d6}.dayline-wrap{width:100%;overflow:hidden;border:1px solid #2b2b30;border-radius:14px;background:#0d0d0f}.dayline-grid{width:100%}.dayline-head{display:grid;grid-template-columns:72px 1fr;background:#101114;border-bottom:1px solid #2a2b2e}.dayline-corner,.dayline-day-head{padding:10px 6px;text-align:center;font-size:13px;font-weight:700;color:#d8d8dd}.dayline-corner{border-right:1px solid #242529}.dayline-day-head{color:#8ec5ff}.dayline-body{display:grid;grid-template-columns:72px 1fr}.dayline-time-col{position:relative;height:960px;border-right:1px solid #242529;background:#101114}.dayline-time-label{position:absolute;left:0;right:0;height:40px;margin-top:-7px;padding-right:6px;text-align:right;font-size:11px;color:#9ea0a8}.dayline-col{position:relative;height:960px}.dayline-hour-line{position:absolute;left:0;right:0;height:1px;background:rgba(255,255,255,.07)}.dayline-now-line{position:absolute;left:0;right:0;height:2px;background:rgba(255,69,58,.8);z-index:2}.dayline-block{position:absolute;left:8px;right:8px;border-radius:12px;padding:8px 10px;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}.dayline-block-fill{position:absolute;left:0;top:0;bottom:0;transition:width .25s ease;opacity:.88}.dayline-block-inner{position:relative;z-index:2}.dayline-block-top{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}.dayline-block-subject{font-size:15px;font-weight:800;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}.dayline-block-todo{flex:0 0 auto;font-size:11px;font-weight:700;padding:3px 7px;border-radius:999px;background:rgba(0,0,0,.28);white-space:nowrap}.dayline-block-time{margin-top:4px;font-size:12px;color:rgba(255,255,255,.86);white-space:nowrap}.dayline-block-task{margin-top:4px;font-size:12px;color:rgba(255,255,255,.92);word-break:break-word}.dayline-block-badge{display:none}.dayline-block.longpress-pending{transform:scale(.985);opacity:.96}.dayline-block.edit-armed{animation:wiggle .16s ease-in-out infinite alternate;box-shadow:inset 0 0 0 2px rgba(255,255,255,.22),0 0 0 2px rgba(255,69,58,.28)}.dayline-block.dragging,.dayline-block.resizing{animation:none;opacity:.96;z-index:9}.dayline-delete-btn{position:absolute;top:6px;right:6px;width:24px;height:24px;border-radius:999px;background:#ff453a;border:1px solid rgba(255,255,255,.15);color:#fff;font-size:15px;font-weight:900;display:none;align-items:center;justify-content:center;line-height:1;padding:0;z-index:5}.dayline-resize-handle{position:absolute;left:50%;transform:translateX(-50%);width:42px;height:12px;border-radius:999px;background:rgba(255,255,255,.92);box-shadow:0 1px 3px rgba(0,0,0,.25);display:none;z-index:5;touch-action:none}.dayline-resize-handle.top{top:4px}.dayline-resize-handle.bottom{bottom:4px}.dayline-block.edit-armed .dayline-delete-btn,.dayline-block.edit-armed .dayline-resize-handle{display:flex}@keyframes wiggle{from{transform:rotate(-1.2deg)}to{transform:rotate(1.2deg)}}
+.progress-bar{position:relative;width:100%;height:10px;border-radius:999px;background:#1a1b1e;overflow:hidden;margin-top:10px}.progress-fill{position:absolute;inset:0 auto 0 0;height:100%;background:linear-gradient(90deg,#0a84ff,#64d2ff);border-radius:999px;transition:width .25s ease}
+.schedule-stats{display:flex;justify-content:space-between;gap:10px;margin-top:8px;font-size:12px;color:#d1d1d6;flex-wrap:wrap}.schedule-chip{font-size:11px;color:#d1d1d6;background:#1d1d20;padding:4px 7px;border-radius:999px;white-space:nowrap}
+.schedule-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.schedule-summary .summary-item{padding:12px}
+body.week-scroll-lock{position:fixed;overflow:hidden;width:100%;left:0;right:0}.week-panel{display:none}.week-panel.show{display:block;max-height:none}.hidden-when-week{display:none !important}.week-hide-when-open{display:none !important}.week-meta{margin-top:8px;font-size:12px;color:#9f9fa6}.week-range{font-size:12px;color:#9f9fa6;margin-top:6px}.week-nav{display:flex;align-items:center;gap:8px;margin-top:8px}.week-nav button{padding:8px 10px;font-size:13px;flex:0 0 auto}.week-nav-label{font-size:12px;color:#c7c7cc}.click-title-btn{background:none;border:none;padding:0;color:inherit;font:inherit;text-align:left}.daily-nav-head{display:grid;grid-template-columns:40px 1fr 40px;align-items:center;gap:8px;margin-bottom:2px}.daily-nav-btn{padding:6px 0;font-size:22px;line-height:1;background:transparent;color:#d1d1d6}.daily-nav-title{text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%}.daily-nav-main{font-size:14px;font-weight:800;line-height:1.1}.daily-nav-sub{font-size:12px;color:#9ea0a8;line-height:1.1;margin-top:4px}
+.week-grid-wrap{width:100%;display:flex;justify-content:center;align-items:flex-start;overflow:hidden;border:1px solid #2b2b30;border-radius:14px;background:#0d0d0f;height:calc(100dvh - 190px);max-height:calc(100dvh - 190px);min-height:320px;position:relative}.week-grid-fit{transform-origin:top center;will-change:transform;display:flex;justify-content:center;align-items:flex-start;width:100%}.week-grid{width:860px;height:980px;display:flex;flex-direction:column}.week-head-row{display:grid;grid-template-columns:56px repeat(7,minmax(0,1fr));background:#101114;border-bottom:1px solid #2a2b2e;flex:0 0 auto}.week-corner,.week-day-head{padding:8px 2px;text-align:center;font-size:12px;font-weight:700;color:#d8d8dd;line-height:1.1}.week-day-head{cursor:pointer;border-left:1px solid #242529;word-break:keep-all}.week-day-head.today{color:#8ec5ff;background:rgba(10,132,255,.12)}.week-day-head.past{color:#7d7d82}
+.week-body{display:grid;grid-template-columns:56px repeat(7,minmax(0,1fr));flex:1 1 auto;min-height:0}.week-time-col{position:relative;height:100%;border-right:1px solid #242529;background:#101114}.week-time-label{position:absolute;left:0;right:0;transform:translateY(-50%);text-align:center;font-size:11px;color:#9ea0a8}.week-day-col{position:relative;height:100%;border-left:1px solid #242529}.week-hour-line{position:absolute;left:0;right:0;height:1px;background:rgba(255,255,255,.07)}.week-now-line{position:absolute;left:0;right:0;height:2px;background:rgba(255,69,58,.8);z-index:2}
+.week-block{position:absolute;left:4px;right:4px;border-radius:12px;padding:3px 4px;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);cursor:default;min-width:0;background:rgba(255,255,255,.02)}.week-block-inner{position:relative;z-index:2;height:100%;display:flex;align-items:flex-start;justify-content:center;pointer-events:none}.week-block-fill{position:absolute;left:0;right:0;bottom:0;transition:height .25s ease;opacity:.88;pointer-events:none}.week-block-subject{width:100%;font-size:10px;font-weight:800;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}.week-block-time{display:none}.week-block-task{display:none}.week-block-badge{display:none}
+@media (max-width:430px){.week-grid{width:820px;height:930px}.week-corner,.week-day-head{font-size:11px}.week-block-subject{font-size:9px}}
+.day-editor-list{display:flex;flex-direction:column;gap:8px}.day-editor-item{background:#151518;border:1px solid #2b2b30;border-radius:12px;padding:10px}.day-editor-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}.day-editor-name{font-size:14px;font-weight:700}.day-editor-note{margin-top:4px;font-size:12px;color:#9ea0a8}.day-editor-actions{display:flex;gap:8px;margin-top:10px}.day-editor-readonly{font-size:12px;color:#ffb340;margin-top:10px}.inline-label{font-size:12px;color:#9ea0a8;margin-bottom:6px}.schedule-form{display:grid;grid-template-columns:1fr 1fr;gap:8px}.schedule-form input,.schedule-form select{width:100%;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:#0c0c0d;color:#fff;font-size:14px;outline:none}.schedule-form .wide{grid-column:1/-1}.schedule-empty{background:#0d0d0f;border:1px dashed #343438;border-radius:14px;padding:16px;text-align:center;color:#9f9fa6;font-size:13px}.modal-open{overflow:hidden}
+.todo-list{display:flex;flex-direction:column;gap:8px;margin-top:10px}.todo-item{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#151518;border:1px solid #2b2b30;border-radius:12px;padding:10px}.todo-text{flex:1;font-size:14px;word-break:break-word;cursor:pointer}.todo-text.done{text-decoration:line-through;color:#8e8e93}.todo-actions{display:flex;gap:6px}.todo-actions button{padding:7px 10px;font-size:12px;flex:0 0 auto}.todo-add-row{display:flex;gap:8px;margin-top:12px}.todo-add-row input{flex:1}.todo-empty{background:#151518;border:1px dashed #343438;border-radius:12px;padding:14px;text-align:center;color:#9f9fa6;font-size:13px}.todo-meta{font-size:12px;color:#9ea0a8;margin-top:4px}
+.report-list{display:flex;flex-direction:column;gap:8px}.report-row{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#151518;border:1px solid #2b2b30;border-radius:12px;padding:10px}.report-row-main{font-size:14px;font-weight:700}.report-row-sub{font-size:12px;color:#9ea0a8;margin-top:3px}.report-row-value{font-size:13px;font-weight:800;color:#d8d8dd;white-space:nowrap}.report-note{background:#151518;border:1px solid #2b2b30;border-radius:12px;padding:12px;font-size:13px;color:#d7d7dd;line-height:1.5}.report-empty{background:#151518;border:1px dashed #343438;border-radius:12px;padding:14px;text-align:center;color:#9f9fa6;font-size:13px}.report-chart{display:flex;flex-direction:column;gap:10px}.report-chart-sub{font-size:12px;color:#9ea0a8}.bar-chart{display:grid;grid-template-columns:repeat(auto-fit,minmax(12px,1fr));gap:6px;align-items:end;height:170px;padding:10px 6px 28px;border:1px solid #2b2b30;border-radius:12px;background:#151518;position:relative}.bar-col{position:relative;display:flex;align-items:flex-end;justify-content:center;min-width:0;height:100%}.bar-fill{width:100%;max-width:22px;border-radius:8px 8px 4px 4px;min-height:2px;opacity:.95}.bar-x{position:absolute;bottom:-22px;left:50%;transform:translateX(-50%);font-size:10px;color:#9ea0a8;white-space:nowrap}.bar-y{position:absolute;top:-18px;left:50%;transform:translateX(-50%);font-size:10px;color:#d8d8dd;white-space:nowrap}.bar-day-chart{grid-template-columns:repeat(7,minmax(0,1fr))}
+
+@media (max-width:430px){.week-grid{min-width:620px;width:620px}.week-body{grid-template-columns:46px repeat(7,minmax(72px,1fr))}.week-head-row{grid-template-columns:46px repeat(7,minmax(72px,1fr))}.week-corner,.week-day-head{font-size:10px;padding:7px 1px}.week-time-label{font-size:9px;padding-right:4px}.week-block-subject{font-size:8px}}
+@media (max-width:360px){.schedule-summary,.schedule-form{grid-template-columns:1fr}.schedule-form .wide{grid-column:auto}}
+
+</style>
+</head>
+<body>
+<div class="screen-shell">
+  <div id="screenTrack" class="screen-track">
+    <div class="screen weekly-screen">
+      <div class="app">
+  <div class="top-meta">
+    <div id="now"></div>
+    <div id="status"></div>
+    <h2>🍅 Pomodoro</h2>
+  </div>
+
+  <div id="cloudStatusBar" class="cloud-status-bar">
+    <span>☁️</span>
+    <span id="cloudStatusText" class="cloud-status-text">로그인 안됨</span>
+    <button id="cloudLogoutBtn" class="cloud-logout-btn" type="button">로그아웃</button>
+  </div>
+
+  <div class="section sync-section" id="syncSection">
+    <div class="section-title">☁️ 동기화</div>
+    <input id="email" type="email" placeholder="이메일">
+    <input id="password" type="password" placeholder="비밀번호">
+    <div class="controls">
+      <button id="signupBtn">가입</button>
+      <button id="loginBtn">로그인</button>
+      <button id="logoutBtn">로그아웃</button>
+    </div>
+    <div id="authStatus">로그인 안됨</div>
+    <div id="deviceWarning"></div>
+  </div>
+
+  <div class="section">
+    <div class="circle-wrap">
+      <div class="circle">
+        <svg viewBox="0 0 220 220">
+          <circle class="bg" cx="110" cy="110" r="92"></circle>
+          <circle id="progress" class="progress" cx="110" cy="110" r="92"></circle>
+        </svg>
+        <div id="time">25:00</div>
+      </div>
+    </div>
+    <div id="currentSubjectLabel">선택된 과목 없음</div>
+    <div class="controls" style="margin-top:12px;">
+      <button id="startBtn">▶ 시작</button>
+      <button id="resetBtn" class="secondary">🔄 초기화</button>
+      <button id="nextBtn" class="secondary">⏭ 다음</button>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">과목</div>
+    <div id="subjectList" class="subject-list"></div>
+    <div class="add-row">
+      <input id="subjectInput" placeholder="과목 추가">
+      <button id="addSubjectBtn" class="add-btn">추가</button>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title clickable-title" id="statsToggle">
+      <span>📊 공부시간</span>
+      <span class="hint">탭하면 보기</span>
+    </div>
+    <div id="statsList" class="stats-list"></div>
+  </div>
+  <div class="screen-indicator">
+    <button class="screen-arrow hidden" aria-hidden="true">‹</button>
+    <div class="screen-dots">
+      <div class="screen-dot active" data-screen="0"></div>
+      <div class="screen-dot" data-screen="1"></div>
+      <div class="screen-dot" data-screen="2"></div>
+    </div>
+    <button id="goScheduleBtn" class="screen-arrow" aria-label="시간표 보기">›</button>
+  </div>
+  <div class="swipe-hint" style="text-align:center;">화면을 드래그하거나 스와이프해서 시간표 보기</div>
+  <div style="height:8px"></div>
+      </div>
+    </div>
+
+    <div class="screen">
+      <div class="app">
+        <div class="top-meta">
+          <div class="schedule-head">
+            <div>
+              <button id="weekViewToggle" class="schedule-title-btn">일주일 시간표 보기</button>
+              <div class="schedule-sub">탭하면 주간 시간표로 이동</div>
+              <div class="week-nav"><button id="prevWeekBtn" class="secondary">‹ 이전 주</button><div id="weekRangeLabel" class="week-range"></div><button id="nextWeekBtn" class="secondary">다음 주 ›</button></div>
+            </div>
+            <div class="schedule-chip">스와이프</div>
+          </div>
+        </div>
+
+        <div id="weekPanel" class="section week-panel">
+          <div id="weekGrid" class="week-grid-wrap"></div>
+          <div class="week-meta">요일을 눌러 그날 시간표를 추가하거나 수정해줘. 지난 시간은 수정할 수 없어.</div>
+        </div>
+
+        <div id="dailySummarySection" class="section">
+          <div class="section-title">오늘 요약</div>
+          <div id="scheduleSummary" class="schedule-summary"></div>
+        </div>
+
+        <div id="dailyDetailSection" class="section">
+          <div class="daily-nav-head">
+            <button id="dailyPrevBtn" class="daily-nav-btn" type="button" aria-label="이전 날짜">‹</button>
+            <button id="todayScheduleTitleBtn" class="section-title click-title-btn daily-nav-title">오늘 시간표</button>
+            <button id="dailyNextBtn" class="daily-nav-btn" type="button" aria-label="다음 날짜">›</button>
+          </div><div class="schedule-sub">가운데 날짜를 눌러 수정하고, 화살표로 날짜를 이동해</div>
+          <div id="scheduleList" class="schedule-list"></div>
+          <div id="todoPanel" class="todo-panel section">
+            <div class="todo-panel-head">
+              <div>
+                <div id="todoPanelTitle" class="todo-panel-title">To Do</div>
+                <div id="todoPanelSub" class="todo-panel-sub">오늘 시간표 블록을 눌러 To Do를 관리해줘</div>
+              </div>
+            </div>
+            <div id="todoPanelList" class="todo-list"></div>
+            <div class="todo-add-row">
+              <input id="todoPanelInput" placeholder="해야 할 일 추가">
+              <button id="todoPanelAddBtn">추가</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="screen-indicator">
+          <button id="goTimerBtn" class="screen-arrow" aria-label="타이머 보기">‹</button>
+          <div class="screen-dots">
+            <div class="screen-dot" data-screen="0"></div>
+            <div class="screen-dot active" data-screen="1"></div>
+          </div>
+          <button id="goReportBtn" class="screen-arrow" aria-label="리포트 보기">›</button>
+        </div>
+        <div class="swipe-hint" style="text-align:center;">화면을 드래그하거나 스와이프해서 타이머 돌아가기</div>
+        <div style="height:8px"></div>
+      </div>
+    </div>
+
+    <div class="screen">
+      <div class="app">
+        <div class="top-meta">
+          <div class="schedule-head">
+            <div>
+              <div class="section-title" style="margin-bottom:4px;">주간 리포트</div>
+              <div class="schedule-sub">이번 주 또는 지난주 공부 기록 요약</div>
+              <div id="reportWeekRange" class="week-range"></div>
+            </div>
+            <div class="schedule-chip">Report</div>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-title">주간 요약</div>
+          <div id="reportSummary" class="schedule-summary"></div>
+        </div>
+
+        <div class="section">
+          <div class="section-title">많이 공부한 시간대</div>
+          <div class="report-chart">
+            <div class="report-chart-sub">00시부터 23시까지 언제 공부가 몰렸는지 보여줘</div>
+            <div id="reportTimeChart"></div>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-title">주간 공부 추이</div>
+          <div class="report-chart">
+            <div class="report-chart-sub">월요일부터 일요일까지 하루별 공부시간 흐름이야</div>
+            <div id="reportDayChart"></div>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-title">과목별 공부시간</div>
+          <div id="reportSubjects" class="report-list"></div>
+        </div>
+
+        <div class="section">
+          <div class="section-title">주간 평가</div>
+          <div id="reportNotes" class="report-list"></div>
+        </div>
+
+        <div class="screen-indicator">
+          <button id="goScheduleBackBtn" class="screen-arrow" aria-label="시간표 보기">‹</button>
+          <div class="screen-dots">
+            <div class="screen-dot" data-screen="0"></div>
+            <div class="screen-dot" data-screen="1"></div>
+            <div class="screen-dot active" data-screen="2"></div>
+          </div>
+          <button class="screen-arrow hidden" aria-hidden="true">›</button>
+        </div>
+        <div class="swipe-hint" style="text-align:center;">화면을 드래그하거나 스와이프해서 돌아가기</div>
+        <div style="height:8px"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="dayEditorModal" class="modal">
+  <div class="modal-sheet">
+    <div class="modal-head">
+      <div class="modal-title-wrap">
+        <div id="dayEditorTitle" class="modal-title">요일 시간표</div>
+        <div class="modal-sub">미래 시간만 추가하거나 수정할 수 있어</div>
+      </div>
+      <button class="icon-btn" id="closeDayEditorBtn">닫기</button>
+    </div>
+    <div class="modal-body">
+      <div id="dayEditorReadonly" class="day-editor-readonly" style="display:none;">이미 지난 시간은 수정할 수 없어.</div>
+      <div>
+        <div class="inline-label">해당 날짜 블록</div>
+        <div id="dayEditorList" class="day-editor-list"></div>
+      </div>
+      <div>
+        <div class="inline-label">블록 추가 / 수정</div>
+        <div class="schedule-form">
+          <input id="scheduleStartInput" type="hidden">
+          <input id="scheduleEndInput" type="hidden">
+          <div class="time-select-row">
+            <div class="time-select-box">
+              <select id="scheduleStartHour"></select><span class="time-select-colon">:</span><select id="scheduleStartMinute"></select>
+            </div>
+            <div class="time-select-box">
+              <select id="scheduleEndHour"></select><span class="time-select-colon">:</span><select id="scheduleEndMinute"></select>
+            </div>
+          </div>
+                    <input id="scheduleTaskInput" class="wide" placeholder="메모(선택)">
+          <input id="scheduleSubjectInput" class="wide" list="scheduleSubjectOptions" placeholder="과목 입력 또는 선택"><datalist id="scheduleSubjectOptions"></datalist>
+          <button id="addScheduleBtn" class="wide">저장</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<div id="todoModal" class="modal">
+  <div class="modal-sheet">
+    <div class="modal-head">
+      <div class="modal-title-wrap">
+        <div id="todoModalTitle" class="modal-title">To Do</div>
+        <div id="todoModalSub" class="modal-sub">블록을 눌러 To Do를 관리해줘</div>
+      </div>
+      <button class="icon-btn" id="closeTodoModalBtn">닫기</button>
+    </div>
+    <div class="modal-body">
+      <div id="todoList" class="todo-list"></div>
+      <div class="todo-add-row">
+        <input id="todoInput" placeholder="해야 할 일 추가">
+        <button id="addTodoBtn">추가</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="timelineModal" class="modal">
+  <div class="modal-sheet">
+    <div class="modal-head">
+      <div class="modal-title-wrap">
+        <div class="modal-title">공부 그래프</div>
+        <div class="modal-sub">날짜별 공부 기록</div>
+      </div>
+      <button class="icon-btn" id="closeModalBtn">닫기</button>
+    </div>
+    <div id="timelineDaysContainer" class="modal-body"></div>
+  </div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCglmlY0fLtAmY-8kQog2juigduYVWztgQ",
+  authDomain: "pomodoro-sync-39373.firebaseapp.com",
+  projectId: "pomodoro-sync-39373",
+  storageBucket: "pomodoro-sync-39373.firebasestorage.app",
+  messagingSenderId: "669496398439",
+  appId: "1:669496398439:web:31fb53a7bc873e3ff93ac2"
+};
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const rtdb = getDatabase(app, "https://pomodoro-sync-39373-default-rtdb.firebaseio.com");
+
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("./sw.js").catch(()=>{});
+}
+
+const FOCUS = 1500, BREAK = 300, RADIUS = 92, DASH = 2 * Math.PI * RADIUS;
+const DEVICE_ID_KEY = "pomodoro_device_id";
+const LOCAL_STATE_KEY = "pomodoro_local_state";
+const DEFAULT_TASK_TEXT = "자세한 시간 설정이 필요해";
+
+let serverOffset = 0, user = null, unsub = null, pushTimer = null, timer = null, applyingRemote = false;
+let running = false, mode = "focus", remaining = FOCUS, endAt = null, current = "", subjects = [], studyLogs = [], sessions = 0;
+let scheduleBlocks = [], currentScreen = 0, weekExpanded = false, editingDateKey = null, editingBlockId = null, weekOffset = 0, selectedTodoBlockId = null, selectedDayKey = null, longPressTimer = null, longPressTriggered = false, suppressNextTodoOpen = false, weekLockedScrollY = 0, activeDaylineEdit = null;
+
+const progressEl = document.getElementById("progress");
+const timeEl = document.getElementById("time");
+const subjectListEl = document.getElementById("subjectList");
+const subjectInputEl = document.getElementById("subjectInput");
+const statsListEl = document.getElementById("statsList");
+const nowEl = document.getElementById("now");
+const statusEl = document.getElementById("status");
+const currentSubjectLabelEl = document.getElementById("currentSubjectLabel");
+const emailEl = document.getElementById("email");
+const passwordEl = document.getElementById("password");
+const authStatusEl = document.getElementById("authStatus");
+const timelineModalEl = document.getElementById("timelineModal");
+const timelineDaysContainerEl = document.getElementById("timelineDaysContainer");
+const cloudStatusBarEl = document.getElementById("cloudStatusBar");
+const cloudStatusTextEl = document.getElementById("cloudStatusText");
+const syncSectionEl = document.getElementById("syncSection");
+const screenTrackEl = document.getElementById("screenTrack");
+const scheduleListEl = document.getElementById("scheduleList");
+const scheduleSummaryEl = document.getElementById("scheduleSummary");
+const weekViewToggleEl = document.getElementById("weekViewToggle");
+const weekPanelEl = document.getElementById("weekPanel");
+const weekGridEl = document.getElementById("weekGrid");
+const weekRangeLabelEl = document.getElementById("weekRangeLabel");
+const dayEditorModalEl = document.getElementById("dayEditorModal");
+const dayEditorTitleEl = document.getElementById("dayEditorTitle");
+const dayEditorListEl = document.getElementById("dayEditorList");
+const dayEditorReadonlyEl = document.getElementById("dayEditorReadonly");
+const closeDayEditorBtn = document.getElementById("closeDayEditorBtn");
+const scheduleStartInputEl = document.getElementById("scheduleStartInput");
+const scheduleEndInputEl = document.getElementById("scheduleEndInput");
+const scheduleStartHourEl = document.getElementById("scheduleStartHour");
+const scheduleStartMinuteEl = document.getElementById("scheduleStartMinute");
+const scheduleEndHourEl = document.getElementById("scheduleEndHour");
+const scheduleEndMinuteEl = document.getElementById("scheduleEndMinute");
+const scheduleTaskInputEl = document.getElementById("scheduleTaskInput");
+const scheduleSubjectInputEl = document.getElementById("scheduleSubjectInput");
+const scheduleSubjectOptionsEl = document.getElementById("scheduleSubjectOptions");
+const scheduleSelectedRangeEl = document.getElementById("scheduleSelectedRange");
+const prevWeekBtnEl = document.getElementById("prevWeekBtn");
+const nextWeekBtnEl = document.getElementById("nextWeekBtn");
+const todayScheduleTitleBtnEl = document.getElementById("todayScheduleTitleBtn");
+const dailyPrevBtnEl = document.getElementById("dailyPrevBtn");
+const dailyNextBtnEl = document.getElementById("dailyNextBtn");
+const todoPanelEl = document.getElementById("todoPanel");
+const todoPanelTitleEl = document.getElementById("todoPanelTitle");
+const todoPanelSubEl = document.getElementById("todoPanelSub");
+const todoPanelListEl = document.getElementById("todoPanelList");
+const todoPanelInputEl = document.getElementById("todoPanelInput");
+const todoPanelAddBtnEl = document.getElementById("todoPanelAddBtn");
+const todoModalEl = document.getElementById("todoModal");
+const cloudLogoutBtnEl = document.getElementById("cloudLogoutBtn");
+const reportWeekRangeEl = document.getElementById("reportWeekRange");
+const reportSummaryEl = document.getElementById("reportSummary");
+const reportSubjectsEl = document.getElementById("reportSubjects");
+const reportNotesEl = document.getElementById("reportNotes");
+const reportTimeChartEl = document.getElementById("reportTimeChart");
+const reportDayChartEl = document.getElementById("reportDayChart");
+
+const deviceId = localStorage.getItem(DEVICE_ID_KEY) || (() => {
+  const v = `device_${Date.now()}_${Math.random().toString(36).slice(2,8)}`;
+  localStorage.setItem(DEVICE_ID_KEY, v);
+  return v;
+})();
+
+progressEl.setAttribute("stroke-dasharray", DASH);
+progressEl.setAttribute("stroke-dashoffset", DASH);
+
+onValue(ref(rtdb, ".info/serverTimeOffset"), snap => serverOffset = Number(snap.val() || 0));
+
+const serverNow = () => Date.now() + serverOffset;
+const mmss = sec => {
+  const safe = Math.max(0, Math.floor(sec));
+  return `${String(Math.floor(safe/60)).padStart(2,"0")}:${String(safe%60).padStart(2,"0")}`;
+};
+const durationText = sec => {
+  const safe = Math.max(0, Math.floor(sec));
+  if (safe >= 3600) return `${Math.floor(safe/3600)}시간 ${Math.floor((safe%3600)/60)}분 ${safe%60}초`;
+  if (safe >= 60) return `${Math.floor(safe/60)}분 ${safe%60}초`;
+  return `${safe}초`;
+};
+const escapeHtml = str => String(str).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#39;");
+const dayNames = ["일","월","화","수","목","금","토"];
+const weekKor = ["월","화","수","목","금","토","일"];
+const timeToMinutes = value => { if(!value || !String(value).includes(":")) return 0; const [hh,mm]=String(value).split(":").map(Number); return (Number(hh)||0)*60 + (Number(mm)||0); };
+const minutesToTime = total => { const safe = Math.max(0, Math.min(24*60-1, Math.round(total))); return `${String(Math.floor(safe/60)).padStart(2,"0")}:${String(safe%60).padStart(2,"0")}`; };
+const formatMinutes = mins => { const safe=Math.max(0,Math.round(mins)); return safe>=60 ? `${Math.floor(safe/60)}시간 ${safe%60}분` : `${safe}분`; };
+
+function dateKey(ms){ const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; }
+function dayTitle(key){ const [y,m,d]=key.split("-").map(Number); const dt=new Date(y,m-1,d); return `${y}년 ${m}월 ${d}일 (${dayNames[dt.getDay()]})`; }
+function clockText(ms){ const d=new Date(ms); return `${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`; }
+function notify(msg, cycleEnd=false){ if("Notification" in window && Notification.permission==="granted"){ try{ new Notification(msg,{silent:true}); }catch(e){} } if(cycleEnd && navigator.vibrate) navigator.vibrate(60); }
+function requestNoticePermissionOnce(){ if("Notification" in window && Notification.permission==="default"){ Notification.requestPermission().catch(()=>{}); } }
+function stateRef(uid){ return doc(db, "users", uid, "pomodoro", "data"); }
+function getLeft(){ return (!running || !endAt) ? remaining : Math.max(0, Math.ceil((endAt - serverNow()) / 1000)); }
+
+function saveLocal(){
+  localStorage.setItem(LOCAL_STATE_KEY, JSON.stringify({ running, mode, remaining, endAt, current, subjects, studyLogs, sessions, scheduleBlocks }));
+}
+function loadLocal(){
+  const raw = localStorage.getItem(LOCAL_STATE_KEY);
+  if(!raw) return;
+  try{
+    const s = JSON.parse(raw);
+    running = !!s.running;
+    mode = s.mode || "focus";
+    remaining = Number.isFinite(s.remaining) ? s.remaining : FOCUS;
+    endAt = s.endAt || null;
+    current = s.current || "";
+    subjects = Array.isArray(s.subjects) ? s.subjects : [];
+    studyLogs = Array.isArray(s.studyLogs) ? s.studyLogs : [];
+    sessions = Number.isFinite(s.sessions) ? s.sessions : 0;
+    scheduleBlocks = Array.isArray(s.scheduleBlocks) ? s.scheduleBlocks.map(block => ({...block, todos:Array.isArray(block.todos)?block.todos:[]})) : [];
+  }catch(e){}
+}
+function getOpenLog(){ return [...studyLogs].reverse().find(x=>x.end==null); }
+function openLog(){ if(mode==="focus" && current && !getOpenLog()) studyLogs.push({subject:current,start:serverNow(),end:null}); }
+function closeLog(){ const log=getOpenLog(); if(log) log.end = serverNow(); }
+
+function getStatsMap(){
+  const map = {};
+  subjects.forEach(s => map[s] = 0);
+  studyLogs.forEach(log => {
+    const end = log.end == null ? serverNow() : log.end;
+    const sec = Math.max(0, Math.floor((end - log.start)/1000));
+    map[log.subject] = (map[log.subject] || 0) + sec;
+  });
+  return map;
+}
+function renderNow(){ nowEl.textContent = new Date().toLocaleTimeString(); }
+function renderStatus(){ statusEl.textContent = `${mode==="focus"?"🔥 집중":"😴 휴식"} | 🍅 ${sessions}회 | 🔁 ${Math.floor(sessions/4)}사이클`; }
+function renderCurrent(){ currentSubjectLabelEl.textContent = current ? `현재 과목: ${current}` : "선택된 과목 없음"; }
+function renderTimer(){
+  remaining = getLeft();
+  timeEl.textContent = mmss(remaining);
+  const total = mode==="focus" ? FOCUS : BREAK;
+  const ratio = Math.max(0, Math.min(1, remaining / total));
+  progressEl.style.strokeDashoffset = String(DASH * (1 - ratio));
+  const startBtn = document.getElementById("startBtn");
+  startBtn.textContent = running ? "⏸ 일시정지" : "▶ 시작";
+  startBtn.classList.toggle("active", running);
+  const addBtn = document.getElementById("addSubjectBtn");
+  if(addBtn) addBtn.disabled = running;
+  if(subjectInputEl) subjectInputEl.disabled = running;
+}
+function renderSubjects(){
+  subjectListEl.innerHTML = "";
+  if(!subjects.length){
+    subjectListEl.innerHTML = '<div class="empty">아직 추가된 과목이 없어</div>';
+    return;
+  }
+  subjects.forEach(subject => {
+    const item = document.createElement("div");
+    item.className = "subject-item";
+    item.innerHTML = `
+      <div class="subject-top">
+        <div class="subject-name ${current===subject ? "selected" : ""}">${escapeHtml(subject)}</div>
+        <div class="subject-badge">${current===subject ? "선택됨" : ""}</div>
+      </div>
+      <div class="subject-actions">
+        <button data-a="select" ${running ? "disabled" : ""}>선택</button>
+        <button data-a="edit" ${running ? "disabled" : ""}>수정</button>
+        <button data-a="delete" ${running ? "disabled" : ""}>삭제</button>
+      </div>`;
+    item.querySelector('[data-a="select"]').onclick = ()=>{
+      if(running && current!==subject){
+        alert("과목을 바꾸려면 먼저 일시정지해줘.");
+        return;
+      }
+      current=subject;
+      saveLocal(); queueRemoteSave(); refresh();
+      if(timelineModalEl.classList.contains("show")) renderGraphModal();
+    };
+    item.querySelector('[data-a="edit"]').onclick = ()=>{
+      if(running){ alert("과목을 수정하려면 먼저 일시정지해줘."); return; }
+      const n=prompt("수정",subject); if(!n) return; const v=n.trim(); if(!v) return;
+      if(v!==subject && subjects.includes(v)){ alert("이미 있는 과목명이야."); return; }
+      subjects=subjects.map(s=>s===subject?v:s);
+      studyLogs=studyLogs.map(log=>log.subject===subject?({...log,subject:v}):log);
+      replaceSubjectEverywhere(subject, v);
+      if(current===subject) current=v;
+      syncSubjectsFromSchedule();
+      saveLocal(); queueRemoteSave(); refresh();
+    };
+    item.querySelector('[data-a="delete"]').onclick = ()=>{
+      if(running){ alert("과목을 삭제하려면 먼저 일시정지해줘."); return; }
+      subjects=subjects.filter(s=>s!==subject);
+      studyLogs=studyLogs.filter(log=>log.subject!==subject);
+      scheduleBlocks=scheduleBlocks.filter(block=>block.subject!==subject);
+      if(current===subject) current="";
+      syncSubjectsFromSchedule();
+      saveLocal(); queueRemoteSave(); refresh();
+    };
+    subjectListEl.appendChild(item);
+  });
+}
+function renderStats(){
+  const entries = Object.entries(getStatsMap()).filter(([subject,v])=>v>0 && subjects.includes(subject)).sort((a,b)=>b[1]-a[1]);
+  statsListEl.innerHTML = "";
+  if(!entries.length){
+    statsListEl.innerHTML = '<div class="empty">아직 기록된 공부시간이 없어</div>';
+    return;
+  }
+  entries.forEach(([subject,sec])=>{
+    const row=document.createElement("div");
+    row.className="stat-item";
+    row.innerHTML=`<div style="font-weight:700;margin-bottom:4px;">${escapeHtml(subject)}</div><div style="color:#d1d1d6;font-size:13px;">${durationText(sec)}</div>`;
+    statsListEl.appendChild(row);
+  });
+}
+function refresh(){
+  if(!selectedDayKey) selectedDayKey = dateKey(serverNow());
+  renderNow();
+  renderStatus();
+  renderCurrent();
+  renderTimer();
+  renderSubjects();
+  renderStats();
+  renderSchedule();
+  renderReportScreen();
+  updateCloudUi();
+  if(timelineModalEl.classList.contains("show")) renderGraphModal();
+}
+function tick(){ refresh(); if(timelineModalEl.classList.contains("show")) renderGraphModal(); if(running && getLeft()<=0) completePhase(); }
+function startTicker(){ stopTicker(); timer=setInterval(tick,250); }
+function stopTicker(){ if(timer){ clearInterval(timer); timer=null; } }
+
+function logsByDay(){
+  const grouped={};
+  const visibleSubjects = new Set(subjects);
+  studyLogs.forEach(log=>{
+    if(!visibleSubjects.has(log.subject)) return;
+    const realEnd = log.end == null ? serverNow() : log.end;
+    let cursor = log.start;
+    while(cursor < realEnd){
+      const d = new Date(cursor);
+      const dayStart = new Date(d.getFullYear(), d.getMonth(), d.getDate(),0,0,0,0).getTime();
+      const nextDay = dayStart + 86400000;
+      const segEnd = Math.min(realEnd, nextDay);
+      const key = dateKey(cursor);
+      if(!grouped[key]) grouped[key]=[];
+      grouped[key].push({subject:log.subject,start:cursor,end:segEnd});
+      cursor = segEnd;
+    }
+  });
+  Object.keys(grouped).forEach(k=>grouped[k].sort((a,b)=>a.start-b.start));
+  return grouped;
+}
+function subjectColor(subject){
+  const palette = [
+    "#0a84ff", "#30d158", "#ff9f0a", "#ff375f", "#bf5af2",
+    "#64d2ff", "#ffd60a", "#40c8a8", "#ac8cff", "#ff6b6b",
+    "#00c7be", "#5856d6", "#ff2d55", "#34c759", "#5ac8fa",
+    "#ff9500", "#af52de", "#32ade6", "#ff6482", "#7d7aff",
+    "#2fd058", "#ffb340", "#e45cff", "#4cd964", "#6bdcff",
+    "#f7d154", "#7bdcb5", "#ff7a59", "#9b8cff", "#7a5cff",
+    "#00b894", "#e17055", "#6c5ce7", "#0984e3", "#e84393",
+    "#00cec9", "#fab1a0", "#fdcb6e", "#55efc4", "#81ecec"
+  ];
+  const idx = subjects.indexOf(subject);
+  if (idx >= 0) return palette[idx % palette.length];
+  let hash = 0;
+  for (let i = 0; i < subject.length; i++) hash = (hash * 31 + subject.charCodeAt(i)) >>> 0;
+  return palette[hash % palette.length];
+}
+function donutGradient(entries){
+  const total=entries.reduce((s,[,v])=>s+v,0); if(total<=0) return "#222";
+  let acc=0; const parts=[]; entries.forEach(([subject,sec])=>{ const start=(acc/total)*360; acc+=sec; const end=(acc/total)*360; parts.push(`${subjectColor(subject)} ${start}deg ${end}deg`); });
+  return `conic-gradient(${parts.join(",")})`;
+}
+function renderHourLines(trackEl,startHour,endHour){
+  const hours=Math.max(1,endHour-startHour);
+  for(let i=0;i<=hours;i++){ const line=document.createElement("div"); line.className="timeline-hour-line"; line.style.left=`${(i/hours)*100}%`; trackEl.appendChild(line); }
+}
+function renderGraphModal(){
+  const grouped=logsByDay(); const keys=Object.keys(grouped).sort((a,b)=>b.localeCompare(a));
+  timelineDaysContainerEl.innerHTML="";
+  if(!keys.length){
+    timelineDaysContainerEl.innerHTML='<div class="day-card"><div class="day-empty">아직 기록된 공부 로그가 없어.</div></div>';
+    return;
+  }
+  keys.forEach(key=>{
+    const logs=grouped[key];
+    const totals={}; logs.forEach(log=>{ const sec=Math.max(0,Math.floor((log.end-log.start)/1000)); totals[log.subject]=(totals[log.subject]||0)+sec; });
+    const entries=Object.entries(totals).sort((a,b)=>b[1]-a[1]);
+    const totalSec=entries.reduce((s,[,v])=>s+v,0);
+    const firstStart=logs[0].start, lastEnd=logs[logs.length-1].end;
+
+    const card=document.createElement("div");
+    card.className="day-card";
+    card.innerHTML=`<div class="day-head"><div><div class="day-title">${dayTitle(key)}</div><div class="day-subtitle">${clockText(firstStart)} ~ ${clockText(lastEnd)}</div></div><div class="day-badge">${durationText(totalSec)}</div></div>
+      <div class="summary-grid">
+        <div class="summary-item"><div class="summary-label">총 공부시간</div><div class="summary-value">${durationText(totalSec)}</div></div>
+        <div class="summary-item"><div class="summary-label">과목 수</div><div class="summary-value">${entries.length}개</div></div>
+        <div class="summary-item"><div class="summary-label">첫 시작</div><div class="summary-value">${clockText(firstStart)}</div></div>
+        <div class="summary-item"><div class="summary-label">마지막 기록</div><div class="summary-value">${clockText(lastEnd)}</div></div>
+      </div>`;
+
+    const chartWrap=document.createElement("div");
+    chartWrap.className="chart-wrap";
+    chartWrap.innerHTML=`<div class="donut-card"><div class="donut" style="background:${donutGradient(entries)}"><div class="donut-center"><div class="donut-center-label">총 공부시간</div><div class="donut-center-value">${durationText(totalSec)}</div></div></div></div><div class="mini-legend"></div>`;
+    const legend=chartWrap.querySelector(".mini-legend");
+    entries.forEach(([subject,sec])=>{
+      const percent=totalSec>0?Math.round(sec/totalSec*100):0;
+      const row=document.createElement("div");
+      row.className="mini-legend-item";
+      row.innerHTML=`<div class="mini-legend-dot" style="background:${subjectColor(subject)}"></div><div class="mini-legend-text"><div class="mini-legend-main">${escapeHtml(subject)}</div><div class="mini-legend-sub">${durationText(sec)} · ${percent}%</div></div>`;
+      legend.appendChild(row);
+    });
+    card.appendChild(chartWrap);
+
+    const firstHour=Math.floor(new Date(firstStart).getHours());
+    const lastDate=new Date(lastEnd);
+    const endHour=Math.min(24, Math.max(firstHour+1, Math.ceil(lastDate.getHours()+lastDate.getMinutes()/60)));
+    const rangeMinutes=Math.max(60,(endHour-firstHour)*60);
+
+    const timelineSection=document.createElement("div");
+    timelineSection.innerHTML=`<div class="block-title">타임라인</div><div class="timeline-box"><div class="timeline-scale"><span>${String(firstHour).padStart(2,"0")}:00</span><span>${String(Math.floor((firstHour+endHour)/2)).padStart(2,"0")}:00</span><span>${String(endHour).padStart(2,"0")}:00</span></div><div class="timeline-track"></div></div>`;
+    const track=timelineSection.querySelector(".timeline-track");
+    renderHourLines(track, firstHour, endHour);
+    logs.forEach(log=>{
+      const sd=new Date(log.start), ed=new Date(log.end);
+      const startMin=(sd.getHours()*60+sd.getMinutes())-(firstHour*60);
+      const endMin=(ed.getHours()*60+ed.getMinutes()+ed.getSeconds()/60)-(firstHour*60);
+      const left=(startMin/rangeMinutes)*100;
+      const width=Math.max(1.4,((endMin-startMin)/rangeMinutes)*100);
+      const block=document.createElement("div");
+      block.className="timeline-block";
+      block.style.left=`${left}%`;
+      block.style.width=`${width}%`;
+      block.style.background=subjectColor(log.subject);
+      block.innerHTML=`<div class="timeline-block-label">${escapeHtml(log.subject)}</div>`;
+      track.appendChild(block);
+    });
+    card.appendChild(timelineSection);
+
+    const details=document.createElement("div");
+    details.innerHTML='<div class="block-title">세부 기록</div><div class="log-list"></div>';
+    const logList=details.querySelector(".log-list");
+    logs.forEach(log=>{
+      const sec=Math.max(0,Math.floor((log.end-log.start)/1000));
+      const item=document.createElement("div");
+      item.className="log-item";
+      item.innerHTML=`<div class="legend-dot" style="background:${subjectColor(log.subject)}"></div><div class="log-main"><div class="log-subject">${escapeHtml(log.subject)}</div><div class="log-time">${clockText(log.start)} ~ ${clockText(log.end)}</div></div><div class="log-duration">${durationText(sec)}</div>`;
+      logList.appendChild(item);
+    });
+    card.appendChild(details);
+    timelineDaysContainerEl.appendChild(card);
+  });
+}
+function openModal(){
+  renderGraphModal();
+  timelineModalEl.classList.add("show");
+  document.body.style.overflow="hidden";
+}
+function closeModal(){
+  timelineModalEl.classList.remove("show");
+  document.body.style.overflow="";
+}
+
+async function pushRemote(){
+  if(!user || applyingRemote) return;
+  await setDoc(stateRef(user.uid), { subjects, current, studyLogs, scheduleBlocks, state:{ running, mode, remaining, endAt, sessions }, updatedAt: serverNow(), updatedBy: deviceId }, { merge:true });
+}
+function queueRemoteSave(){ if(!user || applyingRemote) return; clearTimeout(pushTimer); pushTimer=setTimeout(()=>pushRemote().catch(()=>{}),200); }
+async function loadRemote(){
+  if(!user) return;
+  const snap=await getDoc(stateRef(user.uid));
+  if(!snap.exists()) return;
+  const data=snap.data();
+  applyingRemote=true;
+  subjects=Array.isArray(data.subjects)?data.subjects:[];
+  current=data.current||"";
+  studyLogs=Array.isArray(data.studyLogs)?data.studyLogs:[];
+  scheduleBlocks=Array.isArray(data.scheduleBlocks)?data.scheduleBlocks.map(block => ({...block, todos:Array.isArray(block.todos)?block.todos:[]})):[];
+  const st=data.state||{};
+  running=!!st.running; mode=st.mode||"focus"; remaining=Number.isFinite(st.remaining)?st.remaining:FOCUS; endAt=st.endAt||null; sessions=Number.isFinite(st.sessions)?st.sessions:0;
+  applyingRemote=false;
+}
+async function subscribeRemote(uid){
+  if(unsub){ unsub(); unsub=null; }
+  await loadRemote();
+  refresh();
+  if(running) startTicker(); else stopTicker();
+  unsub=onSnapshot(stateRef(uid), snap=>{
+    if(!snap.exists()) return;
+    const data=snap.data();
+    if(!data || data.updatedBy===deviceId) return;
+    applyingRemote=true;
+    subjects=Array.isArray(data.subjects)?data.subjects:[];
+    current=data.current||"";
+    studyLogs=Array.isArray(data.studyLogs)?data.studyLogs:[];
+    scheduleBlocks=Array.isArray(data.scheduleBlocks)?data.scheduleBlocks.map(block => ({...block, todos:Array.isArray(block.todos)?block.todos:[]})):[];
+    const st=data.state||{};
+    running=!!st.running; mode=st.mode||"focus"; remaining=Number.isFinite(st.remaining)?st.remaining:FOCUS; endAt=st.endAt||null; sessions=Number.isFinite(st.sessions)?st.sessions:0;
+    applyingRemote=false;
+    refresh();
+    if(running) startTicker(); else stopTicker();
+  });
+}
+
+async function signup(){
+  const email=emailEl.value.trim(), pw=passwordEl.value.trim();
+  if(!email || !pw) return alert("이메일과 비밀번호를 입력해줘.");
+  try{ await createUserWithEmailAndPassword(auth,email,pw); authStatusEl.textContent="가입 성공"; }catch(e){ alert(e.message); }
+}
+async function login(){
+  const email=emailEl.value.trim(), pw=passwordEl.value.trim();
+  if(!email || !pw) return alert("이메일과 비밀번호를 입력해줘.");
+  try{ await signInWithEmailAndPassword(auth,email,pw); authStatusEl.textContent="로그인 성공"; }catch(e){ alert(e.message); }
+}
+async function logout(){
+  try{
+    if(running) await pauseTimer();
+    if(unsub){ unsub(); unsub=null; }
+    await signOut(auth);
+  }catch(e){
+    console.error('logout failed', e);
+    alert('로그아웃 중 문제가 생겼어. 다시 눌러줘.');
+    return;
+  }
+  user = null;
+  authStatusEl.textContent="로그인 안됨";
+  updateCloudUi();
+  refresh();
+  location.reload();
+}
+async function startTimer(){
+  if(running) return;
+  if(mode==="focus" && !current) return alert("과목을 먼저 선택해줘.");
+  requestNoticePermissionOnce();
+  if(navigator.vibrate) navigator.vibrate(20);
+  running=true; endAt=serverNow()+(remaining*1000); openLog();
+  refresh(); startTicker(); saveLocal(); queueRemoteSave();
+}
+async function pauseTimer(){
+  if(!running) return;
+  remaining=getLeft(); running=false; endAt=null; closeLog();
+  refresh(); stopTicker(); saveLocal(); queueRemoteSave();
+}
+async function resetTimer(){
+  if(running) closeLog();
+  running=false; mode="focus"; remaining=FOCUS; endAt=null; sessions=0;
+  refresh(); stopTicker(); saveLocal(); queueRemoteSave();
+}
+async function completePhase(){
+  if(running) closeLog();
+  running=false; endAt=null;
+  if(mode==="focus"){
+    sessions+=1;
+    if(sessions%4===0){
+      mode="break";
+      remaining=BREAK;
+      refresh();
+      stopTicker();
+      saveLocal();
+      queueRemoteSave();
+      notify("🎉 1사이클 완료", true);
+      setTimeout(()=>alert("🎉 1사이클 완료"),50);
+      return;
+    }
+    mode="break";
+    remaining=BREAK;
+  } else {
+    mode="focus";
+    remaining=FOCUS;
+  }
+  refresh();
+  stopTicker();
+  saveLocal();
+  queueRemoteSave();
+  await startTimer();
+}
+async function nextPhase(){
+  if(running) closeLog();
+  running=false; endAt=null;
+  if(mode==="focus"){ sessions+=1; mode="break"; remaining=BREAK; } else { mode="focus"; remaining=FOCUS; }
+  refresh(); stopTicker(); saveLocal(); queueRemoteSave(); await startTimer();
+}
+function minutesToHHMM(total){ const safe=Math.max(0, Math.min(24*60, Number(total)||0)); const hh=String(Math.floor(safe/60)).padStart(2,'0'); const mm=String(safe%60).padStart(2,'0'); return `${hh}:${mm}`; }
+function formatHourLabel(value){ return `${String(value).slice(0,2)}시`; }
+function roundUpToNextHourMinutes(ms=serverNow()){ const d=new Date(ms); d.setMinutes(0,0,0); if(ms > d.getTime()) d.setHours(d.getHours()+1); return d.getHours()*60; }
+function getNextSequentialSlot(dateKeyValue){ const todayKey=dateKey(serverNow()); const minStart = dateKeyValue===todayKey ? roundUpToNextHourMinutes() : 9*60; const todays=getScheduleForDate(dateKeyValue); let start=minStart; if(todays.length){ start=Math.max(start, ...todays.map(block => timeToMinutes(block.end))); }
+  if(start>=24*60) start=23*60; const end=Math.min(24*60, start+60); return { start: minutesToHHMM(start), end: minutesToHHMM(end) };
+}
+function fillSelectRange(selectEl, count){
+  if(!selectEl || selectEl.options.length) return;
+  for(let i=0;i<count;i++){
+    const v = String(i).padStart(2,'0');
+    const option = document.createElement('option');
+    option.value = v;
+    option.textContent = v;
+    selectEl.appendChild(option);
+  }
+}
+function syncScheduleHiddenTimeInputs(){
+  if(scheduleStartInputEl && scheduleStartHourEl && scheduleStartMinuteEl){
+    scheduleStartInputEl.value = `${scheduleStartHourEl.value}:${scheduleStartMinuteEl.value}`;
+  }
+  if(scheduleEndInputEl && scheduleEndHourEl && scheduleEndMinuteEl){
+    scheduleEndInputEl.value = `${scheduleEndHourEl.value}:${scheduleEndMinuteEl.value}`;
+  }
+
+}
+function setScheduleTimeSelectors(start, end){
+  const safeStart = normalizeTimeText(start) || '09:00';
+  const safeEnd = normalizeTimeText(end) || '10:00';
+  const [sh, sm] = safeStart.split(':');
+  const [eh, em] = safeEnd.split(':');
+  if(scheduleStartHourEl) scheduleStartHourEl.value = sh;
+  if(scheduleStartMinuteEl) scheduleStartMinuteEl.value = sm;
+  if(scheduleEndHourEl) scheduleEndHourEl.value = eh;
+  if(scheduleEndMinuteEl) scheduleEndMinuteEl.value = em;
+  syncScheduleHiddenTimeInputs();
+}
+function populateHourSelects(){
+  fillSelectRange(scheduleStartHourEl, 24);
+  fillSelectRange(scheduleEndHourEl, 24);
+  fillSelectRange(scheduleStartMinuteEl, 60);
+  fillSelectRange(scheduleEndMinuteEl, 60);
+  ['change','input'].forEach(evt => {
+    scheduleStartHourEl?.addEventListener(evt, syncScheduleHiddenTimeInputs);
+    scheduleStartMinuteEl?.addEventListener(evt, syncScheduleHiddenTimeInputs);
+    scheduleEndHourEl?.addEventListener(evt, syncScheduleHiddenTimeInputs);
+    scheduleEndMinuteEl?.addEventListener(evt, syncScheduleHiddenTimeInputs);
+  });
+  setScheduleTimeSelectors(scheduleStartInputEl?.value || '09:00', scheduleEndInputEl?.value || '10:00');
+}
+
+onAuthStateChanged(auth, async u=>{
+  user=u;
+  if(!u){
+    authStatusEl.textContent="로그인 안됨";
+    if(unsub){ unsub(); unsub=null; }
+    updateCloudUi();
+    return;
+  }
+  authStatusEl.textContent=`로그인됨: ${u.email}`;
+  updateCloudUi();
+  await subscribeRemote(u.uid);
+});
+
+document.getElementById("signupBtn").onclick=signup;
+document.getElementById("loginBtn").onclick=login;
+document.getElementById("logoutBtn").onclick=logout;
+document.getElementById("logoutBtn").addEventListener('click', logout);
+if(cloudLogoutBtnEl){
+  cloudLogoutBtnEl.onclick = logout;
+  cloudLogoutBtnEl.addEventListener('click', logout);
+}
+document.getElementById("startBtn").onclick=()=> running ? pauseTimer() : startTimer();
+document.getElementById("resetBtn").onclick=resetTimer;
+document.getElementById("nextBtn").onclick=nextPhase;
+document.getElementById("addSubjectBtn").onclick=()=>{
+  if(running){
+    alert("타이머 진행 중에는 과목을 추가할 수 없어. 먼저 일시정지해줘.");
+    return;
+  }
+  const v=subjectInputEl.value.trim(); if(!v) return;
+  if(!subjects.includes(v)) subjects.push(v);
+  if(!current) current=v;
+  const nowDateKey = dateKey(serverNow());
+  const slot = getNextSequentialSlot(nowDateKey);
+  scheduleBlocks.push({ id:`block_${Date.now()}_${Math.random().toString(36).slice(2,6)}`, date: nowDateKey, start: slot.start, end: slot.end, subject:v, task:DEFAULT_TASK_TEXT, autoTask:true, todos:[] });
+  syncSubjectsFromSchedule();
+  subjectInputEl.value="";
+  saveLocal(); queueRemoteSave(); refresh();
+  if(timelineModalEl.classList.contains("show")) renderGraphModal();
+};
+subjectInputEl.addEventListener("keydown", e=>{ if(e.key==="Enter") document.getElementById("addSubjectBtn").click(); });
+document.getElementById("statsToggle").onclick=openModal;
+document.getElementById("closeModalBtn").onclick=closeModal;
+document.getElementById("addScheduleBtn").onclick=addOrUpdateScheduleBlock;
+document.getElementById("goScheduleBtn").onclick=()=>showScreen(1);
+document.getElementById("goTimerBtn").onclick=()=>showScreen(0);
+document.getElementById("goReportBtn").onclick=()=>showScreen(2);
+document.getElementById("goScheduleBackBtn").onclick=()=>showScreen(1);
+document.querySelectorAll('.screen-dot').forEach(dot => { dot.onclick = () => showScreen(Number(dot.dataset.screen || 0)); });
+let touchStartX = 0, touchStartY = 0, mouseStartX = null, mouseStartY = null, blockScreenSwipe = false;
+function startedInsideWeekGrid(target){ return !!(target && target.closest && target.closest('.week-grid-wrap')); }
+screenTrackEl.addEventListener("touchstart", e => { const t=e.changedTouches[0]; touchStartX=t.clientX; touchStartY=t.clientY; blockScreenSwipe = startedInsideWeekGrid(e.target); }, {passive:true});
+screenTrackEl.addEventListener("touchend", e => { if(blockScreenSwipe){ blockScreenSwipe = false; return; } const t=e.changedTouches[0]; const dx=t.clientX-touchStartX; const dy=Math.abs(t.clientY-touchStartY); if(dy>60) return; if(dx<-50) showScreen(currentScreen+1); if(dx>50) showScreen(currentScreen-1); }, {passive:true});
+screenTrackEl.addEventListener("mousedown", e => { mouseStartX=e.clientX; mouseStartY=e.clientY; blockScreenSwipe = startedInsideWeekGrid(e.target); });
+screenTrackEl.addEventListener("mouseup", e => { if(mouseStartX===null) return; if(blockScreenSwipe){ mouseStartX=null; mouseStartY=null; blockScreenSwipe = false; return; } const dx=e.clientX-mouseStartX; const dy=Math.abs(e.clientY-mouseStartY); mouseStartX=null; mouseStartY=null; if(dy>80) return; if(dx<-60) showScreen(currentScreen+1); if(dx>60) showScreen(currentScreen-1); });
+screenTrackEl.addEventListener("mouseleave", () => { mouseStartX=null; mouseStartY=null; blockScreenSwipe = false; });
+weekViewToggleEl.onclick=()=>toggleWeekPanel();
+prevWeekBtnEl.onclick=()=>{ if(weekOffset <= -1) return; weekOffset -= 1; renderWeekGrid(); renderWeekRangeLabel(); renderReportScreen(); };
+nextWeekBtnEl.onclick=()=>{ weekOffset += 1; renderWeekGrid(); renderWeekRangeLabel(); renderReportScreen(); };
+todayScheduleTitleBtnEl.onclick=()=>openDayEditor(getSelectedDayKey());
+dailyPrevBtnEl.onclick=()=>shiftSelectedDay(-1);
+dailyNextBtnEl.onclick=()=>shiftSelectedDay(1);
+closeDayEditorBtn.onclick=closeDayEditor;
+if(todoPanelAddBtnEl) todoPanelAddBtnEl.onclick=addTodoToSelectedBlock;
+if(todoPanelInputEl) todoPanelInputEl.addEventListener('keydown', e => { if(e.key==='Enter') addTodoToSelectedBlock(); });
+dayEditorModalEl.addEventListener('click', e => { if(e.target===dayEditorModalEl) closeDayEditor(); });
+timelineModalEl.addEventListener("click", e=>{ if(e.target===timelineModalEl) closeModal(); });
+window.addEventListener("online", ()=>queueRemoteSave());
+window.addEventListener("beforeunload", saveLocal);
+window.addEventListener('resize', ()=>{ if(weekExpanded) fitWeekGridToViewport(); });
+if(window.visualViewport){ window.visualViewport.addEventListener('resize', ()=>{ if(weekExpanded) fitWeekGridToViewport(); }); }
+document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="hidden"){ saveLocal(); queueRemoteSave(); }});
+document.addEventListener("keydown", e=>{ if(e.key==="Escape") closeModal(); });
+document.addEventListener('click', e => {
+  if(!e.target.closest('.dayline-block.edit-armed')) clearDaylineEditMode();
+});
+document.addEventListener('pointermove', e => { if(activeDaylineEdit) applyDaylineEditPreview(e.clientY); });
+document.addEventListener('pointerup', () => { if(activeDaylineEdit) finishDaylineEditAction(); });
+document.addEventListener('pointercancel', () => { if(activeDaylineEdit) cancelDaylineEditAction(); });
+document.addEventListener('touchmove', e => { if(activeDaylineEdit && e.touches && e.touches[0]){ e.preventDefault(); applyDaylineEditPreview(e.touches[0].clientY); } }, {passive:false});
+document.addEventListener('touchend', () => { if(activeDaylineEdit) finishDaylineEditAction(); }, {passive:false});
+document.addEventListener('touchcancel', () => { if(activeDaylineEdit) cancelDaylineEditAction(); }, {passive:false});
+if(weekPanelEl){
+  const stopSwipe = (e) => { e.stopPropagation(); };
+  weekPanelEl.addEventListener('touchstart', stopSwipe, {passive:true});
+  weekPanelEl.addEventListener('touchmove', stopSwipe, {passive:true});
+  weekPanelEl.addEventListener('touchend', stopSwipe, {passive:true});
+}
+if(weekGridEl){
+  const consume = (e) => { e.stopPropagation(); };
+  weekGridEl.addEventListener('touchstart', consume, {passive:true});
+  weekGridEl.addEventListener('touchmove', consume, {passive:true});
+  weekGridEl.addEventListener('touchend', consume, {passive:true});
+}
+
+
+function syncSubjectsFromSchedule(){
+  const scheduled = [...new Set(scheduleBlocks.map(b => (b.subject||"" ).trim()).filter(Boolean))];
+  subjects = scheduled;
+  subjects.sort((a,b) => {
+    const nextA = getNextScheduledMinuteForSubject(a);
+    const nextB = getNextScheduledMinuteForSubject(b);
+    if(nextA !== nextB) return nextA - nextB;
+    return a.localeCompare(b, 'ko');
+  });
+  if(current && !subjects.includes(current)){
+    if(running){
+      closeLog();
+      remaining = getLeft();
+      running = false;
+      endAt = null;
+      stopTicker();
+    }
+    current = '';
+  }
+}
+function deleteScheduleBlockById(blockId){
+  const block = findBlockById(blockId);
+  if(!block) return;
+  const removedSubject = block.subject || '';
+  scheduleBlocks = scheduleBlocks.filter(x => x.id !== blockId);
+  if(selectedTodoBlockId === blockId) selectedTodoBlockId = null;
+  syncSubjectsFromSchedule();
+  if(removedSubject && !subjects.includes(removedSubject) && current === removedSubject){
+    current = '';
+  }
+  saveLocal(); queueRemoteSave(); refresh();
+}
+
+function getNextScheduledMinuteForSubject(subject){
+  const now = new Date(serverNow());
+  const week = getCurrentWeekDates();
+  let best = Number.POSITIVE_INFINITY;
+  week.forEach(key => {
+    getScheduleForDate(key).forEach(block => {
+      if(block.subject !== subject) return;
+      const dt = parseDateKey(key);
+      const mins = timeToMinutes(block.start);
+      dt.setHours(Math.floor(mins/60), mins%60, 0, 0);
+      const diff = dt.getTime() - now.getTime();
+      if(diff >= -3600000 && diff < best) best = diff;
+    });
+  });
+  return best;
+}
+function updateCloudUi(){
+  if(user){
+    cloudStatusBarEl.classList.add('show');
+    cloudStatusTextEl.textContent = `로그인됨 · ${user.email}`;
+    cloudLogoutBtnEl.style.display = "inline-flex";
+    syncSectionEl.classList.add('hidden');
+  }else{
+    cloudStatusBarEl.classList.remove('show');
+    cloudStatusTextEl.textContent = '로그인 안됨';
+    cloudLogoutBtnEl.style.display = "none";
+    syncSectionEl.classList.remove('hidden');
+  }
+}
+function showScreen(index){
+  currentScreen = Math.max(0, Math.min(2, index));
+  screenTrackEl.style.transform = `translateX(-${currentScreen * (100/3)}%)`;
+  document.querySelectorAll('.screen-dot').forEach(dot => {
+    dot.classList.toggle('active', Number(dot.dataset.screen || 0) === currentScreen);
+  });
+}
+function parseDateKey(key){ const [y,m,d]=String(key).split('-').map(Number); return new Date(y,(m||1)-1,d||1); }
+function isoDate(dt){ return `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`; }
+function addDays(date, days){ const d = new Date(date); d.setDate(d.getDate()+days); return d; }
+function startOfWeek(date = new Date(serverNow()), offsetWeeks = weekOffset){ const d = new Date(date); const day = d.getDay(); const diff = day === 0 ? -6 : 1 - day; d.setHours(0,0,0,0); d.setDate(d.getDate()+diff + (offsetWeeks*7)); return d; }
+function getCurrentWeekDates(){ const start = startOfWeek(new Date(serverNow()), weekOffset); return Array.from({length:7}, (_,i) => isoDate(addDays(start,i))); }
+function ensureScheduleDefaults(){ if(!Array.isArray(scheduleBlocks)) scheduleBlocks=[]; syncSubjectsFromSchedule(); }
+function getScheduleForDate(key=dateKey(serverNow())){ return scheduleBlocks.filter(block => (block.date || key) === key).sort((a,b)=> timeToMinutes(a.start)-timeToMinutes(b.start)); }
+function blockPlannedMinutes(block){ return Math.max(0, timeToMinutes(block.end) - timeToMinutes(block.start)); }
+function getLogMinutesForDateSubject(dateKeyValue, subject){
+  return studyLogs.reduce((sum, log) => {
+    if(subject && log.subject !== subject) return sum;
+    const logEnd = log.end == null ? serverNow() : log.end;
+    let cursor = log.start;
+    while(cursor < logEnd){
+      const currentDay = dateKey(cursor);
+      const dayStart = parseDateKey(currentDay).getTime();
+      const nextDay = dayStart + 86400000;
+      const segEnd = Math.min(logEnd, nextDay);
+      if(currentDay === dateKeyValue) sum += (segEnd - cursor) / 60000;
+      cursor = segEnd;
+    }
+    return sum;
+  }, 0);
+}
+function getAllocatedActualMinutes(block){
+  const sameBlocks = getScheduleForDate(block.date || dateKey(serverNow())).filter(x => x.subject === block.subject);
+  const total = getLogMinutesForDateSubject(block.date || dateKey(serverNow()), block.subject);
+  let remaining = total;
+  for(const sameBlock of sameBlocks){
+    const cap = blockPlannedMinutes(sameBlock);
+    const used = Math.max(0, Math.min(cap, remaining));
+    if(sameBlock.id === block.id) return used;
+    remaining -= used;
+    if(remaining <= 0) return 0;
+  }
+  return 0;
+}
+function blockActualMinutes(block){ return getAllocatedActualMinutes(block); }
+function blockProgress(block){ const planned = blockPlannedMinutes(block); if(planned <= 0) return 0; return Math.max(0, Math.min(1, blockActualMinutes(block) / planned)); }
+function evaluateBlock(block){ const planned = blockPlannedMinutes(block); const actual = blockActualMinutes(block); if(planned <= 0) return '시간 설정을 다시 확인해줘.'; if(actual === 0) return '아직 반영 전'; const ratio = actual / planned; if(ratio > 1.15) return '계획량은 모두 채웠어.'; if(ratio < 0.55) return '아직 채워지는 중이야.'; return '이 정도가 적당해 보여.'; }
+function ensureBlockTodos(block){ if(!Array.isArray(block.todos)) block.todos = []; return block.todos; }
+function isEditableFutureBlock(block){
+  const key = block.date || dateKey(serverNow());
+  const today = dateKey(serverNow());
+  if(key > today) return true;
+  if(key < today) return false;
+  const now = new Date(serverNow());
+  const nowMin = now.getHours()*60 + now.getMinutes();
+  return timeToMinutes(block.start) > nowMin;
+}
+function clearDaylineEditMode(){
+  document.querySelectorAll('.dayline-block.edit-armed,.dayline-block.longpress-pending').forEach(el => {
+    el.classList.remove('edit-armed','longpress-pending');
+  });
+}
+function attachDaylineLongPress(blockEl, block){
+  if(!isEditableFutureBlock(block)) return;
+  let active = false, startX = 0, startY = 0;
+  const cancel = () => {
+    active = false;
+    if(longPressTimer){ clearTimeout(longPressTimer); longPressTimer = null; }
+    if(!longPressTriggered) blockEl.classList.remove('longpress-pending');
+  };
+  const begin = (clientX, clientY) => {
+    clearDaylineEditMode();
+    longPressTriggered = false;
+    startX = clientX; startY = clientY; active = true;
+    blockEl.classList.add('longpress-pending');
+    if(longPressTimer) clearTimeout(longPressTimer);
+    longPressTimer = setTimeout(() => {
+      longPressTriggered = true;
+      suppressNextTodoOpen = true;
+      blockEl.classList.remove('longpress-pending');
+      blockEl.classList.add('edit-armed');
+      longPressTimer = null;
+    }, 1600);
+  };
+  const move = (clientX, clientY) => {
+    if(!active || longPressTriggered) return;
+    if(Math.abs(clientX - startX) > 10 || Math.abs(clientY - startY) > 10){
+      cancel();
+    }
+  };
+  const end = () => {
+    if(!longPressTriggered) cancel();
+    active = false;
+  };
+  blockEl.addEventListener('touchstart', e => {
+    if(e.touches && e.touches[0]) begin(e.touches[0].clientX, e.touches[0].clientY);
+  }, {passive:true});
+  blockEl.addEventListener('touchmove', e => {
+    if(e.touches && e.touches[0]) move(e.touches[0].clientX, e.touches[0].clientY);
+  }, {passive:true});
+  blockEl.addEventListener('touchend', end, {passive:true});
+  blockEl.addEventListener('touchcancel', end, {passive:true});
+  blockEl.addEventListener('pointerdown', e => {
+    if(e.pointerType !== 'mouse') return;
+    begin(e.clientX, e.clientY);
+  });
+  blockEl.addEventListener('pointermove', e => {
+    if(e.pointerType !== 'mouse') return;
+    move(e.clientX, e.clientY);
+  });
+  blockEl.addEventListener('pointerup', end);
+  blockEl.addEventListener('pointercancel', end);
+  blockEl.addEventListener('contextmenu', e => e.preventDefault());
+}
+function findBlockById(id){ return scheduleBlocks.find(block => block.id === id); }
+function hasScheduleOverlap(dateKeyValue, start, end, ignoreId=null){
+  const startMin = timeToMinutes(start), endMin = timeToMinutes(end);
+  return getScheduleForDate(dateKeyValue).some(block => {
+    if(ignoreId && block.id === ignoreId) return false;
+    const blockStart = timeToMinutes(block.start), blockEnd = timeToMinutes(block.end);
+    return startMin < blockEnd && endMin > blockStart;
+  });
+}
+function minutesToTimeString(mins){
+  const clamped = Math.max(0, Math.min(24*60, mins));
+  const h = Math.floor(clamped/60), m = clamped%60;
+  return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`;
+}
+function snap15(mins){ return Math.round(mins / 15) * 15; }
+function getCurrentMinuteFloor(){
+  const now = new Date(serverNow());
+  return now.getHours()*60 + now.getMinutes();
+}
+function isTodayBlock(block){ return (block.date || dateKey(serverNow())) === dateKey(serverNow()); }
+function blockCrossesNow(block){
+  if(!isTodayBlock(block)) return false;
+  const nowMin = getCurrentMinuteFloor();
+  return timeToMinutes(block.start) <= nowMin && timeToMinutes(block.end) > nowMin;
+}
+function blockFullyFuture(block){
+  if(!isTodayBlock(block)) return (block.date || dateKey(serverNow())) > dateKey(serverNow());
+  const nowMin = getCurrentMinuteFloor();
+  return timeToMinutes(block.start) > nowMin;
+}
+function minEditableStartForBlock(block){
+  if(!isTodayBlock(block)) return 0;
+  return snap15(Math.ceil(getCurrentMinuteFloor()/15)*15);
+}
+function pxPerMinute(){ return 40/60; }
+function blockTopPx(startStr){ return timeToMinutes(startStr) * pxPerMinute() + 2; }
+function blockHeightPx(startStr, endStr){
+  return Math.max(32, ((timeToMinutes(endStr)-timeToMinutes(startStr))/60)*40 - 4);
+}
+function beginDaylineEditAction(type, el, block, clientY){
+  if(running){
+    alert('타이머를 먼저 정지해줘. 쉬는 시간도 포함이야.');
+    return;
+  }
+  const startMin = timeToMinutes(block.start);
+  const endMin = timeToMinutes(block.end);
+  const minStart = minEditableStartForBlock(block);
+
+  if(type === 'move' && !blockFullyFuture(block)) return;
+  if(type === 'resize-top' && blockCrossesNow(block) && startMin <= minStart) {
+    // can still resize but not above red line; handled in preview
+  }
+
+  activeDaylineEdit = {
+    type, el, blockId:block.id, dateKey:block.date || getSelectedDayKey(),
+    startY:clientY, originalStart:block.start, originalEnd:block.end,
+    originalTop:parseFloat(el.style.top)||blockTopPx(block.start),
+    originalHeight:parseFloat(el.style.height)||blockHeightPx(block.start, block.end),
+    duration:endMin-startMin, minStart
+  };
+  el.classList.add(type === 'move' ? 'dragging' : 'resizing');
+}
+function applyDaylineEditPreview(clientY){
+  if(!activeDaylineEdit) return;
+  const st = activeDaylineEdit;
+  const deltaMin = snap15((clientY - st.startY) / pxPerMinute());
+  let newStart = timeToMinutes(st.originalStart);
+  let newEnd = timeToMinutes(st.originalEnd);
+
+  if(st.type === 'move'){
+    const duration = st.duration;
+    newStart = Math.max(st.minStart, newStart + deltaMin);
+    newEnd = newStart + duration;
+    if(newEnd > 24*60){ newEnd = 24*60; newStart = newEnd - duration; }
+  } else if(st.type === 'resize-top'){
+    newStart = Math.max(st.minStart, newStart + deltaMin);
+    newStart = Math.min(newStart, newEnd - 15);
+  } else if(st.type === 'resize-bottom'){
+    newEnd = Math.max(newStart + 15, newEnd + deltaMin);
+    newEnd = Math.min(newEnd, 24*60);
+  }
+
+  st.previewStart = minutesToTimeString(newStart);
+  st.previewEnd = minutesToTimeString(newEnd);
+  st.el.style.top = `${blockTopPx(st.previewStart)}px`;
+  st.el.style.height = `${blockHeightPx(st.previewStart, st.previewEnd)}px`;
+}
+function finishDaylineEditAction(){
+  if(!activeDaylineEdit) return;
+  const st = activeDaylineEdit;
+  const block = findBlockById(st.blockId);
+  st.el.classList.remove('dragging','resizing');
+  if(block){
+    const nextStart = st.previewStart || st.originalStart;
+    const nextEnd = st.previewEnd || st.originalEnd;
+    if(!hasScheduleOverlap(st.dateKey, nextStart, nextEnd, st.blockId)){
+      block.start = nextStart;
+      block.end = nextEnd;
+      saveLocal(); queueRemoteSave();
+    } else {
+      st.el.style.top = `${st.originalTop}px`;
+      st.el.style.height = `${st.originalHeight}px`;
+    }
+  }
+  activeDaylineEdit = null;
+  refresh();
+}
+function cancelDaylineEditAction(){
+  if(!activeDaylineEdit) return;
+  const st = activeDaylineEdit;
+  st.el.classList.remove('dragging','resizing');
+  st.el.style.top = `${st.originalTop}px`;
+  st.el.style.height = `${st.originalHeight}px`;
+  activeDaylineEdit = null;
+  refresh();
+}
+function openTodoModal(blockId){
+  selectedTodoBlockId = blockId;
+  renderTodoModal();
+  renderScheduleScreen?.();
+  if(todoPanelEl) todoPanelEl.classList.remove('hidden');
+  if(todoPanelInputEl) setTimeout(()=>todoPanelInputEl.focus(), 30);
+}
+function closeTodoModal(){
+  selectedTodoBlockId = null;
+  if(todoPanelInputEl) todoPanelInputEl.value = "";
+  if(todoPanelTitleEl) todoPanelTitleEl.textContent = "To Do";
+  if(todoPanelSubEl) todoPanelSubEl.textContent = "오늘 시간표 블록을 눌러 To Do를 관리해줘";
+  if(todoPanelListEl) todoPanelListEl.innerHTML = '<div class="todo-placeholder">오늘 시간표 블록을 누르면 여기에서 To Do를 관리할 수 있어.</div>';
+}
+function renderTodoModal(){
+  if(!todoPanelListEl) return;
+  const block = findBlockById(selectedTodoBlockId);
+  if(!block){ closeTodoModal(); return; }
+  const todos = ensureBlockTodos(block);
+  todoPanelTitleEl.textContent = `${block.subject || '과목'} · To Do`;
+  todoPanelSubEl.textContent = `${block.start} ~ ${block.end}`;
+  todoPanelListEl.innerHTML = '';
+  if(!todos.length){
+    todoPanelListEl.innerHTML = '<div class="todo-empty">아직 To Do가 없어. 아래에서 추가해줘.</div>';
+    return;
+  }
+  todos.forEach(todo => {
+    const item=document.createElement('div');
+    item.className='todo-item';
+    item.innerHTML=`<div class="todo-text ${todo.done?'done':''}" data-act="toggle">${escapeHtml(todo.text)}</div><div class="todo-actions"><button data-act="edit">수정</button><button data-act="delete" class="secondary">삭제</button></div>`;
+    item.querySelector('[data-act="toggle"]').onclick=()=>{ todo.done=!todo.done; saveLocal(); queueRemoteSave(); renderTodoModal(); refresh(); };
+    item.querySelector('[data-act="edit"]').onclick=()=>{ const next=prompt('To Do 수정', todo.text); if(next===null) return; const trimmed=next.trim(); if(!trimmed) return; todo.text=trimmed; saveLocal(); queueRemoteSave(); renderTodoModal(); refresh(); };
+    item.querySelector('[data-act="delete"]').onclick=()=>{ block.todos = todos.filter(x => x.id !== todo.id); saveLocal(); queueRemoteSave(); renderTodoModal(); refresh(); };
+    todoPanelListEl.appendChild(item);
+  });
+}
+function addTodoToSelectedBlock(){
+  const block = findBlockById(selectedTodoBlockId);
+  const text = (todoPanelInputEl?.value || '').trim();
+  if(!block){
+    alert('먼저 오늘 시간표 블록을 눌러 선택해줘.');
+    return;
+  }
+  if(!text) return;
+  const todos = ensureBlockTodos(block);
+  todos.push({ id:`todo_${Date.now()}_${Math.random().toString(36).slice(2,6)}`, text, done:false });
+  todoPanelInputEl.value='';
+  saveLocal();
+  queueRemoteSave();
+  renderTodoModal();
+  refresh();
+}
+
+
+function renderScheduleScreen(){
+  renderSchedule();
+}
+
+function getTodaySummary(){
+  const todayBlocks = getScheduleForDate();
+  const planned = todayBlocks.reduce((s,b)=>s+blockPlannedMinutes(b),0);
+  const actual = todayBlocks.reduce((s,b)=>s+Math.min(blockActualMinutes(b), blockPlannedMinutes(b)),0);
+  const count = todayBlocks.length;
+  return { planned, actual, count };
+}
+function getSelectedDayKey(){ return selectedDayKey || dateKey(serverNow()); }
+function setSelectedDayKey(key){ selectedDayKey = key; }
+function shiftSelectedDay(days){ const base=parseDateKey(getSelectedDayKey()); base.setDate(base.getDate()+days); selectedDayKey = isoDate(base); refresh(); }
+function renderDailyNavTitle(){
+  const key = getSelectedDayKey();
+  const todayKey = dateKey(serverNow());
+  const dt = parseDateKey(key);
+  const dayShort = dayNames[dt.getDay()];
+  const sub = `${dt.getMonth()+1}/${dt.getDate()}`;
+  if(key === todayKey){
+    todayScheduleTitleBtnEl.innerHTML = `<span class="daily-nav-main">오늘 시간표</span><span class="daily-nav-sub">${dayShort}<br>${sub}</span>`;
+  } else {
+    todayScheduleTitleBtnEl.innerHTML = `<span class="daily-nav-main">${dayShort}</span><span class="daily-nav-sub">${sub}</span>`;
+  }
+}
+function getScheduleSummaryForDate(key){
+  const blocks = getScheduleForDate(key);
+  return { count: blocks.length, planned: blocks.reduce((s,b)=>s+blockPlannedMinutes(b),0), actual: blocks.reduce((s,b)=>s+Math.min(blockActualMinutes(b), blockPlannedMinutes(b)),0) };
+}
+
+function renderScheduleSummary(){
+  const key = getSelectedDayKey();
+  const summary = getScheduleSummaryForDate(key);
+  const todayKey = dateKey(serverNow());
+  const label = key === todayKey ? '오늘 블록' : '선택 날짜 블록';
+  scheduleSummaryEl.innerHTML = `
+    <div class="summary-item"><div class="summary-label">${label}</div><div class="summary-value">${summary.count}개</div></div>
+    <div class="summary-item"><div class="summary-label">계획 시간</div><div class="summary-value">${formatMinutes(summary.planned)}</div></div>
+    <div class="summary-item"><div class="summary-label">반영된 집중시간</div><div class="summary-value">${formatMinutes(summary.actual)}</div></div>`;
+}
+function renderSchedule(){
+  renderDailyNavTitle();
+  renderScheduleSummary();
+  const selectedKey = getSelectedDayKey();
+  const blocks = getScheduleForDate(selectedKey);
+  scheduleListEl.innerHTML = '';
+  if(!blocks.length){
+    scheduleListEl.innerHTML = '<div class="schedule-empty">선택한 날짜 시간표가 아직 없어. 일주일 시간표 보기에서 미리 짜봐.</div>';
+    closeTodoModal();
+    renderWeekGrid();
+    return;
+  }
+  const todayKey = dateKey(serverNow());
+  const wrap = document.createElement('div'); wrap.className='dayline-wrap';
+  const grid = document.createElement('div'); grid.className='dayline-grid';
+  const dt = parseDateKey(selectedKey);
+  const todayLabel = `${weekKor[(dt.getDay()+6)%7]}<br>${dt.getMonth()+1}/${dt.getDate()}`;
+  grid.innerHTML = `<div class="dayline-head"><div class="dayline-corner">시간</div><div class="dayline-day-head" id="todayDayHead">${todayLabel}</div></div><div class="dayline-body"><div class="dayline-time-col"></div><div class="dayline-col"></div></div>`;
+  const timeCol = grid.querySelector('.dayline-time-col');
+  const col = grid.querySelector('.dayline-col');
+  const dayHead = grid.querySelector('#todayDayHead');
+  if(dayHead){ dayHead.onclick = () => openDayEditor(selectedKey); }
+  for(let h=0; h<24; h++){
+    const label=document.createElement('div');
+    label.className='dayline-time-label';
+    label.style.top=`${h*40}px`;
+    label.textContent=`${String(h).padStart(2,'0')}시`;
+    timeCol.appendChild(label);
+  }
+  for(let h=0; h<=24; h++){
+    const line=document.createElement('div');
+    line.className='dayline-hour-line';
+    line.style.top=`${h*40}px`;
+    col.appendChild(line);
+  }
+  if(selectedKey === todayKey){
+    const now = new Date(serverNow());
+    const topNow=((now.getHours()*60+now.getMinutes())/60)*40;
+    const nowLine=document.createElement('div');
+    nowLine.className='dayline-now-line';
+    nowLine.style.top=`${topNow}px`;
+    col.appendChild(nowLine);
+  }
+  blocks.forEach(block => {
+    const start=timeToMinutes(block.start), end=timeToMinutes(block.end);
+    const top=(start/60)*40, height=Math.max(32, ((end-start)/60)*40 - 4);
+    const progress=blockProgress(block);
+    const actual=Math.min(blockActualMinutes(block), blockPlannedMinutes(block));
+    const blockEl=document.createElement('div');
+    blockEl.className='dayline-block';
+    blockEl.dataset.blockId = block.id;
+    blockEl.style.top=`${top+2}px`;
+    blockEl.style.height=`${height}px`;
+    const blockColor=subjectColor(block.subject || '과목');
+    blockEl.style.background='rgba(255,255,255,0.02)';
+    blockEl.style.border=`2px solid ${blockColor}`;
+    const todoCountText = Array.isArray(block.todos) && block.todos.length ? `To Do ${block.todos.filter(t=>t.done).length}/${block.todos.length}` : '';
+    const canEdit = blockFullyFuture(block) || blockCrossesNow(block);
+    blockEl.innerHTML=`<div class="dayline-block-fill" style="width:${Math.max(0,Math.min(100,progress*100))}%; background:${blockColor};"></div>${canEdit ? '<button type="button" class="dayline-delete-btn" data-act="delete" aria-label="삭제">×</button><div class="dayline-resize-handle top" data-handle="top"></div><div class="dayline-resize-handle bottom" data-handle="bottom"></div>' : ''}<div class="dayline-block-inner"><div class="dayline-block-top"><div class="dayline-block-subject">${escapeHtml(block.subject || '과목 미지정')}</div>${todoCountText ? `<div class="dayline-block-todo">${todoCountText}</div>` : ''}</div><div class="dayline-block-time">${block.start} ~ ${block.end}</div>${(block.task && block.task !== DEFAULT_TASK_TEXT) ? `<div class="dayline-block-task">${escapeHtml(block.task)}</div>` : ''}<div class="dayline-block-task">계획 ${formatMinutes(blockPlannedMinutes(block))} · 반영 ${formatMinutes(actual)}</div></div>`;
+
+    if(canEdit){
+      const deleteBtn = blockEl.querySelector('[data-act="delete"]');
+      if(deleteBtn){
+        const del = (e) => { e.preventDefault(); e.stopPropagation(); suppressNextTodoOpen = true; longPressTriggered = false; deleteScheduleBlockById(block.id); };
+        deleteBtn.addEventListener('pointerup', del);
+        deleteBtn.addEventListener('touchend', del, {passive:false});
+        deleteBtn.addEventListener('click', del);
+      }
+
+      attachDaylineLongPress(blockEl, block);
+
+      const beginAct = (type, evt) => {
+        if(!blockEl.classList.contains('edit-armed')) return;
+        if(type === 'move' && !blockFullyFuture(block)) return;
+        evt.preventDefault();
+        evt.stopPropagation();
+        const y = evt.touches && evt.touches[0] ? evt.touches[0].clientY : evt.clientY;
+        beginDaylineEditAction(type, blockEl, block, y);
+      };
+
+      const topHandle = blockEl.querySelector('[data-handle="top"]');
+      const bottomHandle = blockEl.querySelector('[data-handle="bottom"]');
+      if(topHandle){
+        topHandle.addEventListener('pointerdown', e => beginAct('resize-top', e));
+        topHandle.addEventListener('touchstart', e => beginAct('resize-top', e), {passive:false});
+      }
+      if(bottomHandle){
+        bottomHandle.addEventListener('pointerdown', e => beginAct('resize-bottom', e));
+        bottomHandle.addEventListener('touchstart', e => beginAct('resize-bottom', e), {passive:false});
+      }
+
+      blockEl.addEventListener('pointerdown', e => {
+        if(e.target.closest('[data-act="delete"]') || e.target.closest('[data-handle]')) return;
+        beginAct('move', e);
+      });
+      blockEl.addEventListener('touchstart', e => {
+        if(e.target.closest('[data-act="delete"]') || e.target.closest('[data-handle]')) return;
+        beginAct('move', e);
+      }, {passive:false});
+    }
+
+    blockEl.onclick=(e)=>{
+      e.preventDefault(); e.stopPropagation();
+      if(blockEl.classList.contains('edit-armed') || activeDaylineEdit){
+        return;
+      }
+      if(longPressTriggered || suppressNextTodoOpen){
+        longPressTriggered = false;
+        suppressNextTodoOpen = false;
+        return;
+      }
+      clearDaylineEditMode();
+      openTodoModal(block.id);
+    };
+    col.appendChild(blockEl);
+  });
+  wrap.appendChild(grid);
+  scheduleListEl.appendChild(wrap);
+  if(selectedTodoBlockId && findBlockById(selectedTodoBlockId) && findBlockById(selectedTodoBlockId).date === selectedKey){
+    renderTodoModal();
+  } else {
+    closeTodoModal();
+  }
+  renderWeekGrid();
+}
+
+function getWeekBounds(offset = weekOffset){ const start = startOfWeek(new Date(serverNow()), offset); const end = addDays(start, 7); return { start, end }; }
+function getClippedWeekLogs(offset = weekOffset){ const { start, end } = getWeekBounds(offset); const s = start.getTime(), e = end.getTime(); return studyLogs.map(log => { const logStart = log.start; const logEnd = log.end == null ? serverNow() : log.end; const clippedStart = Math.max(logStart, s); const clippedEnd = Math.min(logEnd, e); if(clippedEnd <= clippedStart) return null; return { subject: log.subject, start: clippedStart, end: clippedEnd }; }).filter(Boolean).sort((a,b)=>a.start-b.start); }
+function getWeekReport(offset = weekOffset){ const weekStart = startOfWeek(new Date(serverNow()), offset); const week = Array.from({length:7}, (_,i)=> isoDate(addDays(weekStart, i))); const logs = getClippedWeekLogs(offset); const totalStudyMin = logs.reduce((sum,log)=>sum + (log.end-log.start)/60000, 0); const subjectMap = {}; logs.forEach(log => { subjectMap[log.subject] = (subjectMap[log.subject] || 0) + (log.end-log.start)/60000; }); const subjectEntries = Object.entries(subjectMap).sort((a,b)=>b[1]-a[1]); let pauseMin = 0; for(let i=1;i<logs.length;i++){ const gap = (logs[i].start - logs[i-1].end)/60000; if(gap > 0 && gap <= 240) pauseMin += gap; } const stopResumeCount = Math.max(0, logs.length - 1); const plannedMin = week.reduce((sum,key)=> sum + getScheduleForDate(key).reduce((s,b)=>s+blockPlannedMinutes(b),0), 0); const completedPomodoros = Math.floor(totalStudyMin / 25); const adherence = plannedMin > 0 ? Math.min(999, Math.round((totalStudyMin / plannedMin) * 100)) : 0; return { week, logs, totalStudyMin, subjectEntries, pauseMin, stopResumeCount, plannedMin, adherence, completedPomodoros }; }
+function getHourlyStudyMinutes(logs){ const arr = Array.from({length:24}, () => 0); logs.forEach(log => { let cur = log.start; while(cur < log.end){ const d = new Date(cur); const hourStart = new Date(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), 0, 0, 0).getTime(); const nextHour = hourStart + 3600000; const segEnd = Math.min(log.end, nextHour); arr[d.getHours()] += (segEnd - cur) / 60000; cur = segEnd; } }); return arr; }
+function getDailyStudyMinutes(week, logs){ const map = Object.fromEntries(week.map(k => [k, 0])); logs.forEach(log => { let cur = log.start; while(cur < log.end){ const key = dateKey(cur); const segEnd = Math.min(log.end, parseDateKey(key).getTime() + 86400000); if(map[key] != null) map[key] += (segEnd - cur) / 60000; cur = segEnd; } }); return week.map(key => map[key] || 0); }
+function renderBars(values, labels, cls=''){ const max = Math.max(...values, 0); if(max <= 0) return '<div class="report-empty">아직 표시할 공부 데이터가 없어.</div>'; return `<div class="bar-chart ${cls}">${values.map((v,i)=>{ const pct = max > 0 ? Math.max(2, (v/max)*100) : 0; return `<div class="bar-col"><div class="bar-y">${v >= 60 ? Math.round(v/60)+'h' : Math.round(v)+'m'}</div><div class="bar-fill" style="height:${pct}%; background:${subjectColor(labels[i] || String(i))};"></div><div class="bar-x">${escapeHtml(labels[i])}</div></div>`; }).join('')}</div>`; }
+function renderReportScreen(){ if(!reportSummaryEl || !reportSubjectsEl || !reportNotesEl || !reportWeekRangeEl || !reportTimeChartEl || !reportDayChartEl) return; const rpt = getWeekReport(weekOffset); reportWeekRangeEl.textContent = `${weekOffset===0?'이번 주':(weekOffset===-1?'지난 주':`${weekOffset}주 뒤`)} · ${rpt.week[0]} ~ ${rpt.week[6]}`; reportSummaryEl.innerHTML = `<div class="summary-item"><div class="summary-label">총 공부시간</div><div class="summary-value">${formatMinutes(rpt.totalStudyMin)}</div></div><div class="summary-item"><div class="summary-label">계획 대비</div><div class="summary-value">${rpt.plannedMin?`${rpt.adherence}%`:'계획 없음'}</div></div><div class="summary-item"><div class="summary-label">완료 포모도로</div><div class="summary-value">${rpt.completedPomodoros}회</div></div>`; if(!rpt.subjectEntries.length){ reportSubjectsEl.innerHTML = '<div class="report-empty">이 주간에는 아직 공부 기록이 없어.</div>'; } else { const total = Math.max(rpt.totalStudyMin,1); reportSubjectsEl.innerHTML = rpt.subjectEntries.map(([subject, mins]) => `<div class="report-row"><div><div class="report-row-main">${escapeHtml(subject)}</div><div class="report-row-sub">전체의 ${Math.round((mins/total)*100)}%</div></div><div class="report-row-value">${formatMinutes(mins)}</div></div>`).join(''); }
+  const hourly = getHourlyStudyMinutes(rpt.logs);
+  const dayValues = getDailyStudyMinutes(rpt.week, rpt.logs);
+  reportTimeChartEl.innerHTML = renderBars(hourly, Array.from({length:24}, (_,i)=>String(i).padStart(2,'0')));
+  reportDayChartEl.innerHTML = renderBars(dayValues, rpt.week.map(key => weekKor[(parseDateKey(key).getDay()+6)%7]), 'bar-day-chart');
+  const topHourIndex = hourly.indexOf(Math.max(...hourly, 0));
+  const topDayIndex = dayValues.indexOf(Math.max(...dayValues, 0));
+  const topSubject = rpt.subjectEntries[0]?.[0] || '없음';
+  const topHourText = Math.max(...hourly,0) > 0 ? `${String(topHourIndex).padStart(2,'0')}시대` : '아직 없음';
+  const topDayText = Math.max(...dayValues,0) > 0 ? `${weekKor[topDayIndex] || '없음'}요일` : '아직 없음';
+  const notes = [ `총 공부시간은 ${formatMinutes(rpt.totalStudyMin)}이야.`, `가장 많이 공부한 과목은 ${topSubject}이야.`, `가장 공부가 몰린 시간대는 ${topHourText}이고, 가장 많이 공부한 요일은 ${topDayText}이야.`, `타이머를 멈추고 다시 시작한 흐름은 ${rpt.stopResumeCount}번 정도였고, 그 사이 쉬는 시간은 총 ${formatMinutes(rpt.pauseMin)} 정도야.`, rpt.plannedMin ? `시간표 기준 계획 시간은 ${formatMinutes(rpt.plannedMin)}이고, 실제 반영된 집중시간은 ${rpt.adherence}% 수준이야.` : '이 주간에는 계획된 시간표가 아직 많지 않아 계획 대비 평가는 생략했어.' ];
+  reportNotesEl.innerHTML = notes.map(text => `<div class="report-note">${escapeHtml(text)}</div>`).join('');
+}
+
+function renderWeekRangeLabel(){ const week = getCurrentWeekDates(); const label = weekOffset === 0 ? '이번 주' : (weekOffset > 0 ? `${weekOffset}주 뒤` : `${Math.abs(weekOffset)}주 전`); weekRangeLabelEl.textContent = `${label} · ${week[0]} ~ ${week[6]}`; prevWeekBtnEl.disabled = weekOffset <= -1; }
+function fitWeekGridToViewport(){
+  const wrap = document.querySelector('.week-grid-wrap');
+  const fit = document.querySelector('.week-grid-fit');
+  const grid = document.querySelector('.week-grid');
+  if(!wrap || !fit || !grid) return;
+
+  fit.style.transform = 'scale(1)';
+
+  const rect = wrap.getBoundingClientRect();
+  const vv = window.visualViewport;
+  const viewportH = vv ? vv.height : window.innerHeight;
+  const viewportW = vv ? vv.width : window.innerWidth;
+
+  // iPhone Safari 하단 바/여백을 넉넉히 빼서 무조건 아래가 보이게
+  const availableHeight = Math.max(1, viewportH - rect.top - 48);
+  const availableWidth = Math.max(1, Math.min(wrap.clientWidth, viewportW - 8));
+
+  const gridWidth = grid.offsetWidth || 860;
+  const gridHeight = grid.offsetHeight || 980;
+
+  const scaleY = availableHeight / gridHeight;
+  const scaleX = availableWidth / gridWidth;
+  const scale = Math.min(scaleY, scaleX, 1);
+
+  fit.style.transform = `scale(${scale})`;
+  wrap.style.height = `${Math.max(220, Math.floor(gridHeight * scale) + 2)}px`;
+  wrap.style.maxHeight = wrap.style.height;
+}
+function weekDateLabel(key){ const dt = parseDateKey(key); return `${weekKor[(dt.getDay()+6)%7]}
+${dt.getMonth()+1}/${dt.getDate()}`; }
+function isPastDate(key){ const today = parseDateKey(dateKey(serverNow())).getTime(); return parseDateKey(key).getTime() < today; }
+function isPastBlock(block){ const now = serverNow(); const dt = parseDateKey(block.date); dt.setHours(Math.floor(timeToMinutes(block.end)/60), timeToMinutes(block.end)%60, 0, 0); return dt.getTime() <= now; }
+function renderWeekGrid(){
+  renderWeekRangeLabel();
+  if(!weekExpanded){ weekGridEl.innerHTML=''; return; }
+  const week = getCurrentWeekDates();
+  const todayKey = dateKey(serverNow());
+  const allBlocks = week.flatMap(key => getScheduleForDate(key));
+  let minMinute = 8 * 60;
+  let maxMinute = 22 * 60;
+  if(allBlocks.length){
+    minMinute = Math.min(...allBlocks.map(b => timeToMinutes(b.start)));
+    maxMinute = Math.max(...allBlocks.map(b => timeToMinutes(b.end)));
+    minMinute = Math.max(0, Math.floor(minMinute / 60) * 60);
+    maxMinute = Math.min(24 * 60, Math.ceil(maxMinute / 60) * 60);
+    if(maxMinute - minMinute < 4 * 60){
+      minMinute = Math.max(0, minMinute - 60);
+      maxMinute = Math.min(24 * 60, maxMinute + 60);
+    }
+  }
+  const totalRange = Math.max(60, maxMinute - minMinute);
+
+  const fit = document.createElement('div');
+  fit.className = 'week-grid-fit';
+
+  const wrap = document.createElement('div');
+  wrap.className='week-grid';
+
+  const head = document.createElement('div');
+  head.className='week-head-row';
+  head.innerHTML = '<div class="week-corner">시간</div>' + week.map(key => `<div class="week-day-head${key===todayKey?' today':''}${isPastDate(key)?' past':''}" data-date="${key}">${escapeHtml(weekDateLabel(key)).replace(/\n/g,'<br>')}</div>`).join('');
+  wrap.appendChild(head);
+
+  const body = document.createElement('div');
+  body.className='week-body';
+
+  const timeCol = document.createElement('div');
+  timeCol.className='week-time-col';
+  for(let m=minMinute; m<=maxMinute; m+=60){
+    const label=document.createElement('div');
+    label.className='week-time-label';
+    label.style.top=`${((m-minMinute)/totalRange)*100}%`;
+    label.textContent=`${String(Math.floor(m/60)).padStart(2,'0')}시`;
+    timeCol.appendChild(label);
+  }
+  body.appendChild(timeCol);
+
+  week.forEach(key => {
+    const col=document.createElement('div');
+    col.className='week-day-col';
+    col.dataset.date=key;
+
+    for(let m=minMinute; m<=maxMinute; m+=60){
+      const line=document.createElement('div');
+      line.className='week-hour-line';
+      line.style.top=`${((m-minMinute)/totalRange)*100}%`;
+      col.appendChild(line);
+    }
+
+    if(key===todayKey){
+      const now = new Date(serverNow());
+      const nowMinute = now.getHours()*60 + now.getMinutes();
+      if(nowMinute >= minMinute && nowMinute <= maxMinute){
+        const line=document.createElement('div');
+        line.className='week-now-line';
+        line.style.top=`${((nowMinute-minMinute)/totalRange)*100}%`;
+        col.appendChild(line);
+      }
+    }
+
+    getScheduleForDate(key).forEach(block => {
+      const start=timeToMinutes(block.start), end=timeToMinutes(block.end);
+      const topPct=((start-minMinute)/totalRange)*100;
+      const heightPct=Math.max(4, ((end-start)/totalRange)*100);
+      const prog=blockProgress(block);
+      const blockEl=document.createElement('div');
+      blockEl.className='week-block';
+      blockEl.style.top=`calc(${topPct}% + 2px)`;
+      blockEl.style.height=`calc(${heightPct}% - 4px)`;
+      const blockColor=subjectColor(block.subject || '과목');
+      blockEl.style.background='rgba(255,255,255,0.02)';
+      blockEl.style.border=`2px solid ${blockColor}`;
+      blockEl.innerHTML=`<div class="week-block-fill" style="height:${Math.max(0,Math.min(100,prog*100))}%; background:${blockColor};"></div><div class="week-block-inner"><div class="week-block-subject">${escapeHtml(block.subject||'과목')}</div></div>`;
+      col.appendChild(blockEl);
+    });
+
+    body.appendChild(col);
+  });
+
+  wrap.appendChild(body);
+  fit.appendChild(wrap);
+  weekGridEl.innerHTML='';
+  weekGridEl.appendChild(fit);
+  requestAnimationFrame(fitWeekGridToViewport);
+  weekGridEl.querySelectorAll('.week-day-head').forEach(el => { el.onclick = () => { selectedDayKey = el.dataset.date; refresh(); openDayEditor(el.dataset.date); }; });
+}
+function toggleWeekPanel(force){
+  if(typeof force === 'boolean') weekExpanded = force;
+  else weekExpanded = !weekExpanded;
+  weekPanelEl.classList.toggle('show', weekExpanded);
+  const navEl = document.querySelector('.week-nav');
+  if(navEl) navEl.style.display = weekExpanded ? 'flex' : 'none';
+  weekViewToggleEl.textContent = weekExpanded ? '일주일 시간표 닫기' : '일주일 시간표 보기';
+  const summarySection = document.getElementById('dailySummarySection');
+  const indicatorEl = document.querySelector('.screen-indicator');
+  const swipeHintEl = document.querySelector('.swipe-hint');
+  const detailSection = document.getElementById('dailyDetailSection');
+  if(summarySection) summarySection.classList.toggle('hidden-when-week', weekExpanded);
+  if(detailSection) detailSection.classList.toggle('hidden-when-week', weekExpanded);
+
+  if(weekExpanded){
+    weekLockedScrollY = window.scrollY || window.pageYOffset || 0;
+    document.body.classList.add('week-scroll-lock');
+    document.body.style.top = `-${weekLockedScrollY}px`;
+    renderWeekGrid();
+  } else {
+    document.body.classList.remove('week-scroll-lock');
+    document.body.style.top = '';
+    window.scrollTo(0, weekLockedScrollY || 0);
+    weekGridEl.innerHTML='';
+  }
+}
+function renderSubjectSelectOptions(selected=''){
+  syncSubjectsFromSchedule();
+  const list = [...subjects];
+  if(selected && !list.includes(selected)) list.unshift(selected);
+  scheduleSubjectOptionsEl.innerHTML = list.map(name => `<option value="${escapeHtml(name)}"></option>`).join('');
+  scheduleSubjectInputEl.value = selected || '';
+}
+function openDayEditor(dateKeyValue){
+  if(running) return alert('타이머를 먼저 정지해줘. 쉬는 시간도 포함이야.');
+  editingDateKey = dateKeyValue;
+  editingBlockId = null;
+  dayEditorTitleEl.textContent = `${dayTitle(dateKeyValue)} 시간표`;
+  renderSubjectSelectOptions();
+  renderDayEditorList();
+  const slot=getNextSequentialSlot(dateKeyValue);
+  setScheduleTimeSelectors(slot.start, slot.end);
+  scheduleTaskInputEl.value='';
+  scheduleSubjectInputEl.value='';
+  if(document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  dayEditorModalEl.classList.add('show');
+  document.body.classList.add('modal-open');
+}
+function closeDayEditor(){ dayEditorModalEl.classList.remove('show'); document.body.classList.remove('modal-open'); editingBlockId=null; scheduleSubjectInputEl.value=''; }
+function renderDayEditorList(){
+  const blocks = getScheduleForDate(editingDateKey);
+  dayEditorReadonlyEl.style.display = isPastDate(editingDateKey) ? 'block' : 'none';
+  dayEditorListEl.innerHTML='';
+  if(!blocks.length){
+    dayEditorListEl.innerHTML='<div class="day-empty">아직 설정된 블록이 없어.</div>';
+    return;
+  }
+  blocks.forEach(block => {
+    const item=document.createElement('div');
+    item.className='day-editor-item';
+    const pastBlock=isPastBlock(block);
+    item.innerHTML=`<div class="day-editor-top"><div><div class="day-editor-name">${escapeHtml(block.subject||'과목 미지정')}</div><div class="day-editor-note">${block.start} ~ ${block.end}${(block.task && block.task !== DEFAULT_TASK_TEXT)?` · ${escapeHtml(block.task)}`:''}</div></div><div class="schedule-chip">${pastBlock?'지난 시간':'수정 가능'}</div></div>${pastBlock?'<div class="day-editor-readonly">지난 시간 블록은 수정할 수 없어.</div>':'<div class="day-editor-actions"><button data-act="edit">수정</button><button data-act="delete" class="secondary">삭제</button></div>'}`;
+    if(!pastBlock){
+      item.querySelector('[data-act="edit"]').onclick = () => {
+        if(running) return alert('타이머를 먼저 정지해줘. 쉬는 시간도 포함이야.');
+        editingBlockId=block.id;
+        setScheduleTimeSelectors(block.start, block.end);
+        scheduleTaskInputEl.value=(block.task===DEFAULT_TASK_TEXT?'':(block.task||''));
+        renderSubjectSelectOptions(block.subject||'');
+        scheduleSubjectInputEl.value = block.subject || '';
+      };
+      item.querySelector('[data-act="delete"]').onclick = () => {
+        if(running) return alert('타이머를 먼저 정지해줘. 쉬는 시간도 포함이야.');
+        deleteScheduleBlockById(block.id);
+        scheduleSubjectInputEl.value='';
+        renderDayEditorList();
+      };
+    }
+    dayEditorListEl.appendChild(item);
+  });
+}
+function normalizeTimeText(v){
+  const raw=String(v||'').trim();
+  const m=raw.match(/^(\d{1,2}):(\d{2})$/);
+  if(!m) return '';
+  const hh=Number(m[1]), mm=Number(m[2]);
+  if(hh<0 || hh>24 || mm<0 || mm>59) return '';
+  if(hh===24 && mm!==0) return '';
+  return `${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}`;
+}
+
+function addOrUpdateScheduleBlock(){
+  if(running) return alert('타이머를 먼저 정지해줘. 쉬는 시간도 포함이야.');
+  if(!editingDateKey) return;
+  if(isPastDate(editingDateKey)) return alert('지난 날짜는 수정할 수 없어.');
+  syncScheduleHiddenTimeInputs();
+  const start = normalizeTimeText(scheduleStartInputEl.value);
+  const end = normalizeTimeText(scheduleEndInputEl.value);
+  if(start && end) setScheduleTimeSelectors(start, end);
+  const subject = (scheduleSubjectInputEl.value || current || '').trim();
+  const task = scheduleTaskInputEl.value.trim();
+  if(!start || !end) return alert('시간은 24시간 형식으로 입력해줘. 예: 14:00');
+  if(timeToMinutes(end) <= timeToMinutes(start)) return alert('종료 시간이 시작 시간보다 뒤여야 해.');
+  if(editingDateKey === dateKey(serverNow()) && timeToMinutes(end) <= (new Date(serverNow()).getHours()*60 + new Date(serverNow()).getMinutes())) return alert('이미 지난 시간에는 추가할 수 없어.');
+  if(!subject) return alert('과목을 먼저 선택하거나 추가해줘.');
+  if(hasScheduleOverlap(editingDateKey, start, end, editingBlockId)) return alert('시간이 겹쳐. 다시 수정해줘.');
+  const prev = editingBlockId ? findBlockById(editingBlockId) : null;
+  const oldSubject = prev ? prev.subject : '';
+  const data = { id: editingBlockId || `block_${Date.now()}_${Math.random().toString(36).slice(2,6)}`, date: editingDateKey, start, end, subject, task: task || '', autoTask:false, todos: prev && Array.isArray(prev.todos) ? prev.todos : [] };
+  if(editingBlockId){
+    scheduleBlocks = scheduleBlocks.map(block => block.id === editingBlockId ? ({...block, ...data}) : block);
+  } else {
+    scheduleBlocks.push(data);
+  }
+  editingBlockId = null;
+  scheduleTaskInputEl.value='';
+  renderSubjectSelectOptions(subject);
+  scheduleSubjectInputEl.value='';
+  syncSubjectsFromSchedule();
+  if(oldSubject && oldSubject !== subject && !scheduleBlocks.some(block => block.subject === oldSubject) && current === oldSubject){
+    current = '';
+  }
+  saveLocal();
+  queueRemoteSave();
+  renderDayEditorList();
+  refresh();
+}
+function replaceSubjectEverywhere(oldName, newName){ scheduleBlocks = scheduleBlocks.map(block => block.subject === oldName ? ({...block, subject:newName}) : block); }
+function maybeApplyUpcomingSubjects(){ const today = dateKey(serverNow()); const now = serverNow(); const todays = getScheduleForDate(today).filter(block => { const dt = parseDateKey(block.date); const mins = timeToMinutes(block.start); dt.setHours(Math.floor(mins/60), mins%60, 0, 0); const diff = dt.getTime() - now; return diff <= 3600000; }); if(!todays.length) return; const ordered = [...new Set(todays.map(block => block.subject).filter(Boolean))]; let changed=false; ordered.forEach(subject => { if(!subjects.includes(subject)){ subjects.push(subject); changed=true; } }); if(changed){ syncSubjectsFromSchedule(); saveLocal(); queueRemoteSave(); } }
+
+populateHourSelects();
+loadLocal();
+ensureScheduleDefaults();
+maybeApplyUpcomingSubjects();
+refresh();
+showScreen(0);
+renderNow();
+setInterval(renderNow, 1000);
+setInterval(()=>{
+  if(timelineModalEl.classList.contains("show")) renderGraphModal();
+}, 250);
+if(running) startTicker();
+</script>
+</body>
+</html>
